@@ -496,17 +496,13 @@
   var uTileRectLoc = null;
   var uUvScaleLoc = null;
   var uUvOffsetLoc = null;
-  var uBumpLoc = null;
   var uGroundLoc = null;
   var uTexAlbedoLoc = null;
-  var uTexNormalLoc = null;
   var posLoc = -1;
   var normLoc = -1;
   var uvLoc = -1;
   var albedoTex = null;
-  var normalTex = null;
-  var roadAlbedoTex = null;
-  var roadNormalTex = null;
+  var seabedTex = null;
   var boundIsRoad = -1;
   var lastMesh = null;
 
@@ -647,135 +643,111 @@
     musicStep++;
   }
 
-  function pHash(ix, iy, p) {
-    var wx = ((ix % p) + p) % p;
-    var wy = ((iy % p) + p) % p;
-    var n = Math.sin(wx * 127.1 + wy * 311.7) * 43758.5453;
-    return n - Math.floor(n);
-  }
-
-  function pNoise(u, v, freq) {
-    var x = u * freq, y = v * freq;
-    var ix = Math.floor(x), iy = Math.floor(y);
-    var fx = x - ix, fy = y - iy;
-    fx = fx * fx * (3 - 2 * fx);
-    fy = fy * fy * (3 - 2 * fy);
-    var a = pHash(ix, iy, freq), b = pHash(ix + 1, iy, freq);
-    var c = pHash(ix, iy + 1, freq), d = pHash(ix + 1, iy + 1, freq);
-    return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
-  }
-
-  function pFbm(u, v, baseFreq, oct) {
-    var val = 0, amp = 0.5, norm = 0, f = baseFreq;
-    for (var i = 0; i < oct; i++) {
-      val += pNoise(u, v, f) * amp;
-      norm += amp;
-      amp *= 0.5;
-      f *= 2;
-    }
-    return val / norm;
-  }
-
   function buildAtlasTextures() {
-    var AW = 512, AH = 256, TS = 128;
-    var ca = document.createElement("canvas");
-    ca.width = AW; ca.height = AH;
-    var ctxA = ca.getContext("2d");
-    var imgA = ctxA.createImageData(AW, AH);
-    var dA = imgA.data;
+    var RS = 256;
+    var cr = document.createElement("canvas");
+    cr.width = RS; cr.height = RS;
+    var rc = cr.getContext("2d");
+    var imgR = rc.createImageData(RS, RS);
+    var dR = imgR.data;
 
-    var cn = document.createElement("canvas");
-    cn.width = AW; cn.height = AH;
-    var ctxN = cn.getContext("2d");
-    var imgN = ctxN.createImageData(AW, AH);
-    var dN = imgN.data;
-
-    var hBuf = new Float32Array(TS * TS);
-
-    for (var tile = 0; tile < 8; tile++) {
-      var ox = (tile & 3) * TS;
-      var oy = (tile >> 2) * TS;
-      for (var y = 0; y < TS; y++) {
-        var v = y / TS;
-        for (var x = 0; x < TS; x++) {
-          var u = x / TS;
-          var r = 215, g = 225, b = 235, h = 0.5;
-          if (tile === 0) {
-            var ripple = Math.sin((v * 4 + pFbm(u, v, 4, 2) * 0.45) * Math.PI * 2) * 0.5 + 0.5;
-            var caust = Math.max(0, Math.sin((u * 4 + v * 2) * Math.PI * 2) * Math.cos((v * 4 - u * 3) * Math.PI * 2));
-            var grain = pNoise(u, v, 32) * 0.35 + pFbm(u, v, 8, 3) * 0.65;
-            var lane1 = Math.abs(u - 0.386) < 0.011;
-            var lane2 = Math.abs(u - 0.614) < 0.011;
-            if (lane1 || lane2) {
-              r = 45; g = 215; b = 248; h = 0.7;
-            } else {
-              var s = 44 + ripple * 18 + grain * 16 + caust * 36;
-              r = s * 0.85; g = s * 1.15 + 16; b = s * 1.38 + 38;
-              h = ripple * 0.5 + grain * 0.5;
-            }
-          } else if (tile === 1) {
-            var dent = pNoise(u, v, 32) * 0.3 + Math.sin(u * Math.PI * 18) * 0.08 + pFbm(u, v, 6, 2) * 0.35;
-            var band = Math.sin(v * Math.PI * 2) * 0.08;
-            h = dent + band;
-            var sk = 188 + h * 65;
-            r = sk * 0.94; g = sk * 0.98; b = sk * 1.04;
-          } else if (tile === 2) {
-            var groove = Math.sin(u * Math.PI * 22) * 0.5 + 0.5;
-            var patch = pFbm(u, v, 8, 3);
-            h = groove * 0.55 + patch * 0.45;
-            var ws = 165 + h * 80;
-            r = ws * 0.88; g = ws * 0.96; b = ws * 1.05;
-          } else if (tile === 3) {
-            var whorl = Math.sin((u + pFbm(u, v, 6, 3) * 0.5) * Math.PI * 12) * Math.cos((v + pFbm(u, v, 6, 2) * 0.5) * Math.PI * 12);
-            var pores = pNoise(u, v, 24);
-            h = (whorl * 0.5 + 0.5) * 0.72 + pores * 0.28;
-            r = 165 + h * 85; g = 158 + h * 85; b = 170 + h * 80;
-          } else if (tile === 4) {
-            var weave = (((x >> 2) + (y >> 2)) & 1) ? 0.65 : 0.45;
-            var seam = Math.abs(u - 0.5) < 0.03 ? 0.25 : 0;
-            h = weave + pNoise(u, v, 24) * 0.25 - seam;
-            r = 192 + h * 58; g = 198 + h * 54; b = 212 + h * 42;
-          } else if (tile === 5) {
-            var glow = Math.sin(u * Math.PI * 8) * Math.sin(v * Math.PI * 8) * 0.5 + 0.5;
-            var bio = pFbm(u, v, 8, 2);
-            h = glow * 0.5 + bio * 0.5;
-            r = 210 + h * 45; g = 215 + h * 40; b = 225 + h * 30;
-          } else if (tile === 6) {
-            var dune = pFbm(u, v, 8, 3);
-            var speck = pNoise(u, v, 32);
-            h = dune * 0.7 + speck * 0.3;
-            r = 212 + h * 42; g = 196 + h * 42; b = 160 + h * 40;
-          } else {
-            var chev = Math.sin((v * 4 + Math.abs(u - 0.5) * 3) * Math.PI * 2) * 0.5 + 0.5;
-            h = chev * 0.7 + pNoise(u, v, 16) * 0.3;
-            r = 185 + h * 70; g = 220 + h * 35; b = 235 + h * 20;
-          }
-          hBuf[y * TS + x] = h;
-          var idx = ((oy + y) * AW + (ox + x)) * 4;
-          dA[idx] = r > 255 ? 255 : (r < 0 ? 0 : r);
-          dA[idx + 1] = g > 255 ? 255 : (g < 0 ? 0 : g);
-          dA[idx + 2] = b > 255 ? 255 : (b < 0 ? 0 : b);
-          dA[idx + 3] = 255;
-        }
-      }
-      for (var ny = 0; ny < TS; ny++) {
-        var ym = (ny + TS - 1) % TS, yp = (ny + 1) % TS;
-        for (var nx = 0; nx < TS; nx++) {
-          var xm = (nx + TS - 1) % TS, xp = (nx + 1) % TS;
-          var dx = (hBuf[ny * TS + xm] - hBuf[ny * TS + xp]) * 2.5;
-          var dy = (hBuf[ym * TS + nx] - hBuf[yp * TS + nx]) * 2.5;
-          var dz = 1.0;
-          var inv = 1 / Math.hypot(dx, dy, dz);
-          var idxN = ((oy + ny) * AW + (ox + nx)) * 4;
-          dN[idxN] = ((dx * inv) * 0.5 + 0.5) * 255;
-          dN[idxN + 1] = ((dy * inv) * 0.5 + 0.5) * 255;
-          dN[idxN + 2] = ((dz * inv) * 0.5 + 0.5) * 255;
-          dN[idxN + 3] = 255;
-        }
+    var G = 5;
+    var pts = [];
+    for (var gy = 0; gy < G; gy++) {
+      for (var gx = 0; gx < G; gx++) {
+        var h1 = Math.sin((gx * 37 + gy * 91) * 12.9898) * 43758.5453;
+        var h2 = Math.sin((gx * 53 + gy * 17) * 78.233) * 28461.231;
+        pts.push([(gx + 0.18 + (h1 - Math.floor(h1)) * 0.64) / G, (gy + 0.18 + (h2 - Math.floor(h2)) * 0.64) / G]);
       }
     }
-    ctxA.putImageData(imgA, 0, 0);
-    ctxN.putImageData(imgN, 0, 0);
+
+    for (var y = 0; y < RS; y++) {
+      var v = y / RS;
+      for (var x = 0; x < RS; x++) {
+        var u = x / RS;
+        var d1 = 9.0, d2 = 9.0;
+        for (var pi = 0; pi < pts.length; pi++) {
+          var dx = u - pts[pi][0];
+          var dy = v - pts[pi][1];
+          if (dx > 0.5) dx -= 1.0; else if (dx < -0.5) dx += 1.0;
+          if (dy > 0.5) dy -= 1.0; else if (dy < -0.5) dy += 1.0;
+          var dist = Math.hypot(dx, dy);
+          if (dist < d1) { d2 = d1; d1 = dist; }
+          else if (dist < d2) { d2 = dist; }
+        }
+        var edge = Math.max(0, 1.0 - (d2 - d1) * 18.0);
+        var caust = edge * edge * 0.95;
+        var ripple = Math.sin((v * 4 + Math.sin(u * Math.PI * 4) * 0.18) * Math.PI * 2) * 0.5 + 0.5;
+        var centerGrad = 1.0 - Math.pow(Math.abs(u - 0.5) * 2.0, 1.6) * 0.52;
+        var gn = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+        var sandNoise = (gn - Math.floor(gn)) * 0.05;
+
+        var baseB = (0.48 + ripple * 0.07 + sandNoise) * centerGrad;
+        var rC = 14 + baseB * 48 + caust * 115;
+        var gC = 48 + baseB * 118 + caust * 145;
+        var bC = 76 + baseB * 145 + caust * 145;
+        var idx = (y * RS + x) * 4;
+        dR[idx] = rC > 255 ? 255 : rC;
+        dR[idx + 1] = gC > 255 ? 255 : gC;
+        dR[idx + 2] = bC > 255 ? 255 : bC;
+        dR[idx + 3] = 255;
+      }
+    }
+    rc.putImageData(imgR, 0, 0);
+
+    rc.fillStyle = "rgba(56,189,248,0.82)";
+    rc.fillRect(Math.round(RS * 0.386 - 2), 0, 4, RS);
+    rc.fillRect(Math.round(RS * 0.614 - 2), 0, 4, RS);
+
+    var AS = 512, TS = 256;
+    var ca = document.createElement("canvas");
+    ca.width = AS; ca.height = AS;
+    var ctx = ca.getContext("2d");
+
+    var g0 = ctx.createLinearGradient(0, 0, 0, TS);
+    g0.addColorStop(0, "#ffffff");
+    g0.addColorStop(1, "#eaf1f8");
+    ctx.fillStyle = g0;
+    ctx.fillRect(0, 0, TS, TS);
+
+    var g1 = ctx.createLinearGradient(TS, 0, TS + TS, 0);
+    g1.addColorStop(0, "#d4c3b0");
+    g1.addColorStop(0.5, "#f5eadc");
+    g1.addColorStop(1, "#d4c3b0");
+    ctx.fillStyle = g1;
+    ctx.fillRect(TS, 0, TS, TS);
+    ctx.strokeStyle = "rgba(105,68,36,0.22)";
+    ctx.lineWidth = 3;
+    for (var bi = 1; bi < 8; bi++) {
+      var px = TS + (bi / 8) * TS;
+      ctx.beginPath();
+      ctx.moveTo(px, 0);
+      ctx.bezierCurveTo(px + 6, TS * 0.35, px - 6, TS * 0.65, px, TS);
+      ctx.stroke();
+    }
+
+    var g2 = ctx.createLinearGradient(0, TS, 0, TS + TS);
+    g2.addColorStop(0, "#f2fff5");
+    g2.addColorStop(1, "#c4ebd2");
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, TS, TS, TS);
+
+    var g3 = ctx.createLinearGradient(TS, TS, TS, TS + TS);
+    g3.addColorStop(0, "#f3f6fa");
+    g3.addColorStop(1, "#cbd6e2");
+    ctx.fillStyle = g3;
+    ctx.fillRect(TS, TS, TS, TS);
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    for (var pi = 0; pi < 18; pi++) {
+      ctx.beginPath();
+      ctx.arc(TS + ((pi * 53) % 210) + 22, TS + ((pi * 79) % 210) + 22, 12 + (pi % 4) * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    window._texRoadCanvas = cr;
+    window._texAtlasCanvas = ca;
+
+    var aniso = gl.getExtension("EXT_texture_filter_anisotropic") || gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic");
 
     function uploadTex(srcCanvas, repeat) {
       var t = gl.createTexture();
@@ -785,21 +757,16 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, repeat ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR_MIPMAP_NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      if (repeat && aniso) {
+        var maxA = gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+        gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, maxA));
+      }
       gl.generateMipmap(gl.TEXTURE_2D);
       return t;
     }
 
     albedoTex = uploadTex(ca, false);
-    normalTex = uploadTex(cn, false);
-
-    var cra = document.createElement("canvas");
-    cra.width = TS; cra.height = TS;
-    cra.getContext("2d").drawImage(ca, 0, 0, TS, TS, 0, 0, TS, TS);
-    var crn = document.createElement("canvas");
-    crn.width = TS; crn.height = TS;
-    crn.getContext("2d").drawImage(cn, 0, 0, TS, TS, 0, 0, TS, TS);
-    roadAlbedoTex = uploadTex(cra, true);
-    roadNormalTex = uploadTex(crn, true);
+    seabedTex = uploadTex(cr, true);
   }
 
   function initGL() {
@@ -817,6 +784,7 @@
       "varying vec3 vNorm;",
       "varying vec2 vUv;",
       "varying float vRim;",
+      "varying float vAo;",
       "void main(){",
       "  vec4 wp = uModel * vec4(aPos, 1.0);",
       "  vec3 n = normalize(mat3(uModel) * aNorm);",
@@ -824,6 +792,7 @@
       "  vNorm = n;",
       "  vUv = aUv;",
       "  vRim = pow(1.0 - max(dot(n, v), 0.0), 2.8) * uRim;",
+      "  vAo = mix(0.84, 1.08, clamp(aPos.y + 0.5, 0.0, 1.0));",
       "  gl_Position = uMvp * vec4(aPos, 1.0);",
       "}"
     ].join("\n");
@@ -831,7 +800,6 @@
     var fsSrc = [
       "precision mediump float;",
       "uniform sampler2D uTexAlbedo;",
-      "uniform sampler2D uTexNormal;",
       "uniform vec3 uColor;",
       "uniform vec3 uEmissive;",
       "uniform vec3 uLightDir;",
@@ -839,24 +807,23 @@
       "uniform vec2 uUvScale;",
       "uniform vec2 uUvOffset;",
       "uniform float uShininess;",
-      "uniform float uBump;",
       "uniform float uGround;",
       "varying vec3 vNorm;",
       "varying vec2 vUv;",
       "varying float vRim;",
+      "varying float vAo;",
       "void main(){",
       "  vec2 rawUv = vUv * uUvScale + uUvOffset;",
       "  vec2 atlasUv = uTileRect.xy + (0.025 + clamp(rawUv, 0.0, 1.0) * 0.95) * uTileRect.zw;",
       "  vec2 uv = mix(atlasUv, rawUv, uGround);",
       "  vec3 texCol = texture2D(uTexAlbedo, uv).rgb;",
-      "  vec3 bNorm = texture2D(uTexNormal, uv).rgb * 2.0 - 1.0;",
-      "  vec3 N = normalize(vNorm + vec3(bNorm.x, bNorm.y * 0.45, bNorm.y) * uBump);",
+      "  vec3 N = normalize(vNorm);",
       "  vec3 L = normalize(uLightDir);",
       "  float diff = max(dot(N, L), 0.0);",
-      "  float spec = pow(diff, max(4.0, uShininess)) * 0.36;",
-      "  vec3 albedo = uColor * texCol;",
-      "  vec3 amb = albedo * vec3(0.28, 0.44, 0.58);",
-      "  vec3 col = amb + albedo * diff * 0.72 + vec3(0.65, 0.9, 1.0) * spec + vec3(0.2, 0.82, 0.98) * vRim + uEmissive;",
+      "  float spec = pow(diff, max(4.0, uShininess)) * 0.34;",
+      "  vec3 albedo = uColor * texCol * mix(vAo, 1.0, uGround);",
+      "  vec3 amb = albedo * vec3(0.32, 0.48, 0.62);",
+      "  vec3 col = amb + albedo * diff * 0.68 + vec3(0.65, 0.9, 1.0) * spec + vec3(0.2, 0.82, 0.98) * vRim + uEmissive;",
       "  gl_FragColor = vec4(col, 1.0);",
       "}"
     ].join("\n");
@@ -885,10 +852,8 @@
     uTileRectLoc = gl.getUniformLocation(program, "uTileRect");
     uUvScaleLoc = gl.getUniformLocation(program, "uUvScale");
     uUvOffsetLoc = gl.getUniformLocation(program, "uUvOffset");
-    uBumpLoc = gl.getUniformLocation(program, "uBump");
     uGroundLoc = gl.getUniformLocation(program, "uGround");
     uTexAlbedoLoc = gl.getUniformLocation(program, "uTexAlbedo");
-    uTexNormalLoc = gl.getUniformLocation(program, "uTexNormal");
 
     posLoc = gl.getAttribLocation(program, "aPos");
     normLoc = gl.getAttribLocation(program, "aNorm");
@@ -901,16 +866,13 @@
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, albedoTex);
     gl.uniform1i(uTexAlbedoLoc, 0);
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, normalTex);
-    gl.uniform1i(uTexNormalLoc, 1);
 
     cubeMesh = makeCubeMesh();
-    sphereMesh = makeSphereMesh(10, 14);
-    sphereLoMesh = makeSphereMesh(6, 8);
-    cylMesh = makeCylinderMesh(12);
-    coneMesh = makeConeMesh(12);
-    torusMesh = makeTorusMesh(14, 7, 0.5, 0.12);
+    sphereMesh = makeSphereMesh(12, 16);
+    sphereLoMesh = makeSphereMesh(7, 10);
+    cylMesh = makeCylinderMesh(14);
+    coneMesh = makeConeMesh(14);
+    torusMesh = makeTorusMesh(16, 8, 0.5, 0.12);
     flatMesh = makeFlatMesh();
 
     gl.enable(gl.DEPTH_TEST);
@@ -1117,7 +1079,7 @@
     out[12] = x; out[13] = y; out[14] = z; out[15] = 1;
   }
 
-  function drawMesh(mesh, vp, x, y, z, rx, ry, rz, sx, sy, sz, col, em, shininess, rim, tile, uvsx, uvsy, uvox, uvoy, bump) {
+  function drawMesh(mesh, vp, x, y, z, rx, ry, rz, sx, sy, sz, col, em, shininess, rim, tile, uvsx, uvsy, uvox, uvoy) {
     if (!gl || !mesh) return;
     fillModelMat(_mBuf, x, y, z, rx, ry, rz, sx, sy, sz);
     mulMat4Into(_mvpBuf, vp, _mBuf);
@@ -1134,27 +1096,26 @@
     }
 
     var ti = tile || 0;
-    var isRoad = (ti === 0 && (uvsx === 1 && uvsy > 1));
+    var isRoad = (ti === -1);
     if (boundIsRoad !== (isRoad ? 1 : 0)) {
       boundIsRoad = isRoad ? 1 : 0;
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, isRoad ? roadAlbedoTex : albedoTex);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, isRoad ? roadNormalTex : normalTex);
+      gl.bindTexture(gl.TEXTURE_2D, isRoad ? seabedTex : albedoTex);
       gl.uniform1f(uGroundLoc, boundIsRoad);
     }
 
     var e = em || _zeroEm;
     _colBuf[0] = col[0]; _colBuf[1] = col[1]; _colBuf[2] = col[2];
     _emBuf[0] = e[0]; _emBuf[1] = e[1]; _emBuf[2] = e[2];
-    _tileBuf[0] = (ti & 3) * 0.25;
-    _tileBuf[1] = ((ti >> 2) & 1) * 0.5;
-    _tileBuf[2] = 0.25;
+    var ati = isRoad ? 0 : ti;
+    _tileBuf[0] = (ati & 1) * 0.5;
+    _tileBuf[1] = ((ati >> 1) & 1) * 0.5;
+    _tileBuf[2] = 0.5;
     _tileBuf[3] = 0.5;
-    _uvSBuf[0] = boundIsRoad ? (uvsx || 1.0) : 1.0;
-    _uvSBuf[1] = boundIsRoad ? (uvsy || 1.0) : 1.0;
-    _uvOBuf[0] = boundIsRoad ? (uvox || 0.0) : 0.0;
-    _uvOBuf[1] = boundIsRoad ? (uvoy || 0.0) : 0.0;
+    _uvSBuf[0] = isRoad ? (uvsx || 1.0) : 1.0;
+    _uvSBuf[1] = isRoad ? (uvsy || 1.0) : 1.0;
+    _uvOBuf[0] = isRoad ? (uvox || 0.0) : 0.0;
+    _uvOBuf[1] = isRoad ? (uvoy || 0.0) : 0.0;
 
     gl.uniformMatrix4fv(uMvpLoc, false, _mvpBuf);
     gl.uniformMatrix4fv(uModelLoc, false, _mBuf);
@@ -1165,7 +1126,6 @@
     gl.uniform4fv(uTileRectLoc, _tileBuf);
     gl.uniform2fv(uUvScaleLoc, _uvSBuf);
     gl.uniform2fv(uUvOffsetLoc, _uvOBuf);
-    gl.uniform1f(uBumpLoc, bump !== undefined ? bump : 0.35);
     gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
   }
 
@@ -1563,21 +1523,21 @@
     var suit = player.boostTimer > 0 ? [0.18, 0.88, 0.96] : [0.06, 0.6, 0.88];
     var skin = [0.97, 0.82, 0.68];
 
-    drawMesh(sphereMesh, vp, px, py, pz, 0.12, 0, -player.tilt * 0.5, 0.58, 0.42, 1.15, suit, null, 36, 0.35, 4, 2, 2, 0, 0, 0.35);
-    drawMesh(cylMesh, vp, px, py + 0.24, pz + 0.05, Math.PI * 0.5, 0, 0, 0.26, 0.62, 0.26, [0.98, 0.82, 0.18], null, 64, 0.3, 4, 1, 2, 0, 0, 0.2);
-    drawMesh(sphereLoMesh, vp, px, py + 0.16, pz - 0.65, 0, 0, -player.tilt * 0.3, 0.42, 0.42, 0.42, skin, null, 20, 0.2, 6, 1, 1, 0, 0, 0.1);
-    drawMesh(cylMesh, vp, px, py + 0.2, pz - 0.82, 0, 0, 0, 0.38, 0.14, 0.16, [0.16, 0.85, 0.96], [0.06, 0.25, 0.35], 72, 0.4, 7, 1, 1, 0, 0, 0.1);
+    drawMesh(sphereMesh, vp, px, py, pz, 0.12, 0, -player.tilt * 0.5, 0.58, 0.42, 1.15, suit, null, 36, 0.35, 0);
+    drawMesh(cylMesh, vp, px, py + 0.24, pz + 0.05, Math.PI * 0.5, 0, 0, 0.26, 0.62, 0.26, [0.98, 0.82, 0.18], null, 64, 0.3, 0);
+    drawMesh(sphereLoMesh, vp, px, py + 0.16, pz - 0.65, 0, 0, -player.tilt * 0.3, 0.42, 0.42, 0.42, skin, null, 20, 0.2, 0);
+    drawMesh(cylMesh, vp, px, py + 0.2, pz - 0.82, 0, 0, 0, 0.38, 0.14, 0.16, [0.16, 0.85, 0.96], [0.06, 0.25, 0.35], 72, 0.4, 0);
 
-    drawMesh(cylMesh, vp, px - 0.36, py + kick * 0.18, pz - 0.32, Math.PI * 0.5 + kick * 0.4, 0, 0, 0.15, 0.55, 0.15, skin, null, 18, 0.15, 6, 1, 1, 0, 0, 0.1);
-    drawMesh(cylMesh, vp, px + 0.36, py - kick * 0.18, pz - 0.32, Math.PI * 0.5 - kick * 0.4, 0, 0, 0.15, 0.55, 0.15, skin, null, 18, 0.15, 6, 1, 1, 0, 0, 0.1);
+    drawMesh(cylMesh, vp, px - 0.36, py + kick * 0.18, pz - 0.32, Math.PI * 0.5 + kick * 0.4, 0, 0, 0.15, 0.55, 0.15, skin, null, 18, 0.15, 0);
+    drawMesh(cylMesh, vp, px + 0.36, py - kick * 0.18, pz - 0.32, Math.PI * 0.5 - kick * 0.4, 0, 0, 0.15, 0.55, 0.15, skin, null, 18, 0.15, 0);
 
-    drawMesh(coneMesh, vp, px - 0.18, py + kick * 0.22, pz + 0.76, Math.PI * 0.5 + kick * 0.35, 0, 0, 0.28, 0.62, 0.12, [0.98, 0.8, 0.14], null, 32, 0.25, 4, 1, 2, 0, 0, 0.3);
-    drawMesh(coneMesh, vp, px + 0.18, py - kick * 0.22, pz + 0.76, Math.PI * 0.5 - kick * 0.35, 0, 0, 0.28, 0.62, 0.12, [0.98, 0.8, 0.14], null, 32, 0.25, 4, 1, 2, 0, 0, 0.3);
+    drawMesh(coneMesh, vp, px - 0.18, py + kick * 0.22, pz + 0.76, Math.PI * 0.5 + kick * 0.35, 0, 0, 0.28, 0.62, 0.12, [0.98, 0.8, 0.14], null, 32, 0.25, 0);
+    drawMesh(coneMesh, vp, px + 0.18, py - kick * 0.22, pz + 0.76, Math.PI * 0.5 - kick * 0.35, 0, 0, 0.28, 0.62, 0.12, [0.98, 0.8, 0.14], null, 32, 0.25, 0);
 
     if (player.grabbedTimer > 0) {
       var tug = Math.sin(world.time * 18) * 0.15;
-      drawMesh(cylMesh, vp, px + tug, py - 0.15, pz + 1.15, Math.PI * 0.5 + 0.2, tug, 0, 0.26, 1.35, 0.26, [0.85, 0.18, 0.35], [0.35, 0.04, 0.1], 36, 0.4, 3, 2, 2, 0, 0, 0.4);
-      drawMesh(torusMesh, vp, px, py, pz + 0.75, Math.PI * 0.5, world.time * 6, 0, 0.7, 0.7, 0.7, [0.96, 0.25, 0.38], [0.3, 0.05, 0.1], 48, 0.4, 7, 2, 1, 0, 0, 0.2);
+      drawMesh(cylMesh, vp, px + tug, py - 0.15, pz + 1.15, Math.PI * 0.5 + 0.2, tug, 0, 0.26, 1.35, 0.26, [0.85, 0.18, 0.35], [0.35, 0.04, 0.1], 36, 0.4, 3);
+      drawMesh(torusMesh, vp, px, py, pz + 0.75, Math.PI * 0.5, world.time * 6, 0, 0.7, 0.7, 0.7, [0.96, 0.25, 0.38], [0.3, 0.05, 0.1], 48, 0.4, 0);
     }
   }
 
@@ -1590,27 +1550,27 @@
     var s = p.scale;
 
     if (p.kind === "shark") {
-      drawMesh(sphereMesh, vp, px, py, pz, 0, 0, 0, 0.92 * s, 0.78 * s, 2.35 * s, [0.5, 0.62, 0.74], null, 52, 0.4, 1, 2, 2, 0, 0, 0.4);
-      drawMesh(sphereLoMesh, vp, px, py - 0.18 * s, pz, 0, 0, 0, 0.78 * s, 0.42 * s, 2.0 * s, [0.92, 0.96, 0.99], null, 40, 0.2, 1, 2, 2, 0, 0, 0.25);
-      drawMesh(coneMesh, vp, px, py + 0.62 * s, pz + 0.1 * s, -0.35, 0, 0, 0.22 * s, 0.85 * s, 0.55 * s, [0.42, 0.52, 0.62], null, 48, 0.35, 1, 1, 1, 0, 0, 0.35);
-      drawMesh(coneMesh, vp, px + tailWag * 0.3, py, pz + 1.35 * s, Math.PI * 0.5, tailWag, 0, 0.2 * s, 0.8 * s, 0.7 * s, [0.45, 0.55, 0.66], null, 48, 0.35, 1, 1, 1, 0, 0, 0.35);
-      drawMesh(coneMesh, vp, px - 0.58 * s, py - 0.1 * s, pz - 0.1 * s, 0, 0, 1.15, 0.18 * s, 0.65 * s, 0.35 * s, [0.48, 0.58, 0.68], null, 48, 0.3, 1, 1, 1, 0, 0, 0.3);
-      drawMesh(coneMesh, vp, px + 0.58 * s, py - 0.1 * s, pz - 0.1 * s, 0, 0, -1.15, 0.18 * s, 0.65 * s, 0.35 * s, [0.48, 0.58, 0.68], null, 48, 0.3, 1, 1, 1, 0, 0, 0.3);
+      drawMesh(sphereMesh, vp, px, py, pz, 0, 0, 0, 0.92 * s, 0.78 * s, 2.35 * s, [0.44, 0.56, 0.68], null, 52, 0.4, 0);
+      drawMesh(sphereLoMesh, vp, px, py - 0.18 * s, pz, 0, 0, 0, 0.78 * s, 0.42 * s, 2.0 * s, [0.92, 0.96, 0.99], null, 40, 0.2, 0);
+      drawMesh(coneMesh, vp, px, py + 0.62 * s, pz + 0.1 * s, -0.35, 0, 0, 0.22 * s, 0.85 * s, 0.55 * s, [0.36, 0.48, 0.58], null, 48, 0.35, 0);
+      drawMesh(coneMesh, vp, px + tailWag * 0.3, py, pz + 1.35 * s, Math.PI * 0.5, tailWag, 0, 0.2 * s, 0.8 * s, 0.7 * s, [0.4, 0.5, 0.62], null, 48, 0.35, 0);
+      drawMesh(coneMesh, vp, px - 0.58 * s, py - 0.1 * s, pz - 0.1 * s, 0, 0, 1.15, 0.18 * s, 0.65 * s, 0.35 * s, [0.44, 0.56, 0.68], null, 48, 0.3, 0);
+      drawMesh(coneMesh, vp, px + 0.58 * s, py - 0.1 * s, pz - 0.1 * s, 0, 0, -1.15, 0.18 * s, 0.65 * s, 0.35 * s, [0.44, 0.56, 0.68], null, 48, 0.3, 0);
     } else if (p.kind === "orca") {
-      drawMesh(sphereMesh, vp, px, py, pz, 0, 0, 0, 0.98 * s, 0.86 * s, 2.45 * s, [0.12, 0.15, 0.22], null, 72, 0.45, 1, 2, 2, 0, 0, 0.3);
-      drawMesh(sphereLoMesh, vp, px, py - 0.2 * s, pz - 0.1 * s, 0, 0, 0, 0.82 * s, 0.44 * s, 2.0 * s, [0.96, 0.98, 1.0], null, 56, 0.25, 1, 2, 2, 0, 0, 0.2);
-      drawMesh(sphereLoMesh, vp, px - 0.4 * s, py + 0.12 * s, pz - 0.72 * s, 0, 0, 0, 0.22 * s, 0.16 * s, 0.36 * s, [0.96, 0.98, 1.0], null, 48, 0.2, 5, 1, 1, 0, 0, 0.1);
-      drawMesh(sphereLoMesh, vp, px + 0.4 * s, py + 0.12 * s, pz - 0.72 * s, 0, 0, 0, 0.22 * s, 0.16 * s, 0.36 * s, [0.96, 0.98, 1.0], null, 48, 0.2, 5, 1, 1, 0, 0, 0.1);
-      drawMesh(coneMesh, vp, px, py + 0.78 * s, pz + 0.1 * s, -0.2, 0, 0, 0.22 * s, 1.15 * s, 0.55 * s, [0.12, 0.15, 0.22], null, 64, 0.4, 1, 1, 1, 0, 0, 0.25);
-      drawMesh(coneMesh, vp, px, py, pz + 1.38 * s, Math.PI * 0.5 + Math.sin(world.time * 7) * 0.25, 0, 0, 1.15 * s, 0.55 * s, 0.16 * s, [0.12, 0.15, 0.22], null, 64, 0.4, 1, 1, 1, 0, 0, 0.25);
+      drawMesh(sphereMesh, vp, px, py, pz, 0, 0, 0, 0.98 * s, 0.86 * s, 2.45 * s, [0.11, 0.14, 0.22], null, 72, 0.45, 0);
+      drawMesh(sphereLoMesh, vp, px, py - 0.2 * s, pz - 0.1 * s, 0, 0, 0, 0.82 * s, 0.44 * s, 2.0 * s, [0.96, 0.98, 1.0], null, 56, 0.25, 0);
+      drawMesh(sphereLoMesh, vp, px - 0.4 * s, py + 0.12 * s, pz - 0.72 * s, 0, 0, 0, 0.22 * s, 0.16 * s, 0.36 * s, [0.96, 0.98, 1.0], null, 48, 0.2, 0);
+      drawMesh(sphereLoMesh, vp, px + 0.4 * s, py + 0.12 * s, pz - 0.72 * s, 0, 0, 0, 0.22 * s, 0.16 * s, 0.36 * s, [0.96, 0.98, 1.0], null, 48, 0.2, 0);
+      drawMesh(coneMesh, vp, px, py + 0.78 * s, pz + 0.1 * s, -0.2, 0, 0, 0.22 * s, 1.15 * s, 0.55 * s, [0.11, 0.14, 0.22], null, 64, 0.4, 0);
+      drawMesh(coneMesh, vp, px, py, pz + 1.38 * s, Math.PI * 0.5 + Math.sin(world.time * 7) * 0.25, 0, 0, 1.15 * s, 0.55 * s, 0.16 * s, [0.11, 0.14, 0.22], null, 64, 0.4, 0);
     } else if (p.kind === "whale") {
-      drawMesh(sphereMesh, vp, px, py, pz, 0, 0, 0, 1.28 * s, 0.98 * s, 2.95 * s, [0.22, 0.46, 0.72], null, 44, 0.35, 2, 3, 2, 0, 0, 0.5);
-      drawMesh(sphereLoMesh, vp, px, py - 0.26 * s, pz, 0, 0, 0, 1.05 * s, 0.52 * s, 2.55 * s, [0.74, 0.88, 0.98], null, 36, 0.2, 2, 4, 2, 0, 0, 0.65);
-      drawMesh(coneMesh, vp, px, py, pz + 1.68 * s, Math.PI * 0.5 + Math.sin(world.time * 4.5) * 0.22, 0, 0, 1.75 * s, 0.75 * s, 0.18 * s, [0.2, 0.42, 0.66], null, 40, 0.3, 2, 2, 1, 0, 0, 0.45);
+      drawMesh(sphereMesh, vp, px, py, pz, 0, 0, 0, 1.28 * s, 0.98 * s, 2.95 * s, [0.16, 0.38, 0.64], null, 44, 0.35, 0);
+      drawMesh(sphereLoMesh, vp, px, py - 0.26 * s, pz, 0, 0, 0, 1.05 * s, 0.52 * s, 2.55 * s, [0.72, 0.86, 0.96], null, 36, 0.2, 0);
+      drawMesh(coneMesh, vp, px, py, pz + 1.68 * s, Math.PI * 0.5 + Math.sin(world.time * 4.5) * 0.22, 0, 0, 1.75 * s, 0.75 * s, 0.18 * s, [0.14, 0.34, 0.58], null, 40, 0.3, 0);
     } else {
-      drawMesh(sphereMesh, vp, px, py, pz, 0, 0, 0, 0.78 * s, 0.62 * s, 1.95 * s, [0.54, 0.62, 0.72], null, 52, 0.35, 1, 2, 2, 0, 0, 0.4);
-      drawMesh(cylMesh, vp, px, py + 0.05 * s, pz - 0.9 * s, 0, 0, Math.PI * 0.5, 0.24 * s, 1.42 * s, 0.32 * s, [0.54, 0.62, 0.72], null, 52, 0.35, 1, 2, 1, 0, 0, 0.35);
-      drawMesh(coneMesh, vp, px, py + 0.52 * s, pz + 0.1 * s, -0.25, 0, 0, 0.18 * s, 0.7 * s, 0.45 * s, [0.46, 0.54, 0.65], null, 48, 0.3, 1, 1, 1, 0, 0, 0.35);
+      drawMesh(sphereMesh, vp, px, py, pz, 0, 0, 0, 0.78 * s, 0.62 * s, 1.95 * s, [0.48, 0.56, 0.66], null, 52, 0.35, 0);
+      drawMesh(cylMesh, vp, px, py + 0.05 * s, pz - 0.9 * s, 0, 0, Math.PI * 0.5, 0.24 * s, 1.42 * s, 0.32 * s, [0.48, 0.56, 0.66], null, 52, 0.35, 0);
+      drawMesh(coneMesh, vp, px, py + 0.52 * s, pz + 0.1 * s, -0.25, 0, 0, 0.18 * s, 0.7 * s, 0.45 * s, [0.42, 0.5, 0.6], null, 48, 0.3, 0);
     }
   }
 
@@ -1622,15 +1582,14 @@
       if (zPos < -95 || zPos > 10) continue;
 
       if (zn.kind === "grab") {
-        drawMesh(flatMesh, vp, 0, 0.04, zPos, 0, 0, 0, 9.8, 1, 7.2, [0.92, 0.18, 0.32], [0.42, 0.04, 0.08], 24, 0.2, 3, 4, 3, 0, 0, 0.4);
+        drawMesh(flatMesh, vp, 0, 0.04, zPos, 0, 0, 0, 9.8, 1, 7.2, [0.92, 0.18, 0.32], [0.42, 0.04, 0.08], 24, 0.2, 3);
         for (var t = -3.4; t <= 3.4; t += 1.7) {
           var sway = Math.sin(world.time * 6 + t) * 0.25;
-          drawMesh(coneMesh, vp, t, 1.1, zPos, sway, 0, sway, 0.32, 2.2, 0.32, [0.84, 0.18, 0.42], [0.25, 0.02, 0.1], 32, 0.35, 3, 1, 3, 0, 0, 0.45);
+          drawMesh(coneMesh, vp, t, 1.1, zPos, sway, 0, sway, 0.32, 2.2, 0.32, [0.84, 0.18, 0.42], [0.25, 0.02, 0.1], 32, 0.35, 3);
         }
       } else {
-        var bOff = -((world.time * 1.4) % 1);
-        drawMesh(flatMesh, vp, 0, 0.04, zPos, 0, 0, 0, 9.8, 1, 7.2, [0.2, 0.9, 1.0], [0.08, 0.36, 0.46], 48, 0.3, 7, 3, 2, 0, bOff, 0.2);
-        drawMesh(torusMesh, vp, 0, 1.75, zPos, Math.PI * 0.5, 0, 0, 6.2, 6.2, 3.2, [0.26, 0.92, 1.0], [0.14, 0.46, 0.56], 72, 0.4, 7, 4, 1, 0, bOff, 0.2);
+        drawMesh(flatMesh, vp, 0, 0.04, zPos, 0, 0, 0, 9.8, 1, 7.2, [0.2, 0.9, 1.0], [0.08, 0.36, 0.46], 48, 0.3, 0);
+        drawMesh(torusMesh, vp, 0, 1.75, zPos, Math.PI * 0.5, 0, 0, 6.2, 6.2, 3.2, [0.26, 0.92, 1.0], [0.14, 0.46, 0.56], 72, 0.4, 0);
       }
     }
   }
@@ -1640,10 +1599,10 @@
     var rem = GOAL_DIST - world.dist;
     if (rem > 105) return;
     var sz = -rem;
-    drawMesh(sphereMesh, vp, 0, 0.2, sz - 5, 0, 0, 0, 16, 2.2, 10, [0.98, 0.88, 0.6], null, 14, 0.15, 6, 4, 4, 0, 0, 0.45);
-    drawMesh(sphereLoMesh, vp, 0, 2.0, sz - 3.5, 0, 0, 0, 3.2, 1.1, 1.8, [0.96, 0.38, 0.22], null, 24, 0.2, 4, 2, 1, 0, 0, 0.3);
-    drawMesh(cylMesh, vp, -3.5, 2.4, sz - 4, 0, 0, -0.1, 0.35, 3.2, 0.35, [0.55, 0.38, 0.22], null, 14, 0.15, 6, 1, 3, 0, 0, 0.45);
-    drawMesh(sphereLoMesh, vp, -3.5, 3.9, sz - 4, 0, 0, 0, 2.4, 0.65, 2.4, [0.2, 0.78, 0.4], null, 20, 0.2, 3, 2, 2, 0, 0, 0.45);
+    drawMesh(sphereMesh, vp, 0, 0.2, sz - 5, 0, 0, 0, 16, 2.2, 10, [0.96, 0.86, 0.58], null, 14, 0.15, 3);
+    drawMesh(sphereLoMesh, vp, 0, 2.0, sz - 3.5, 0, 0, 0, 3.2, 1.1, 1.8, [0.96, 0.38, 0.22], null, 24, 0.2, 0);
+    drawMesh(cylMesh, vp, -3.5, 2.4, sz - 4, 0, 0, -0.1, 0.35, 3.2, 0.35, [0.55, 0.38, 0.22], null, 14, 0.15, 1);
+    drawMesh(sphereLoMesh, vp, -3.5, 3.9, sz - 4, 0, 0, 0, 2.4, 0.65, 2.4, [0.2, 0.78, 0.4], null, 20, 0.2, 2);
   }
 
   function renderSkyCached() {
@@ -1716,15 +1675,20 @@
       var vp = _vpBuf;
 
       var sandScroll = -((world.dist * 0.14) % 1);
-      drawMesh(flatMesh, vp, 0, -0.02, -40, 0, 0, 0, 11.5, 1, 130, [1.0, 1.0, 1.0], null, 24, 0.0, 0, 1, 18, 0, sandScroll, 0.5);
+      drawMesh(flatMesh, vp, 0, -0.02, -40, 0, 0, 0, 11.5, 1, 130, [1.0, 1.0, 1.0], null, 24, 0.0, -1, 1, 18, 0, sandScroll);
 
       for (var si = 0; si < scenery.length; si++) {
         var sc = scenery[si];
         if (sc.z > 14 || sc.z < -105) continue;
         var sx = sc.side * 6.3;
-        var cCol = si % 2 === 0 ? [0.18, 0.68, 0.64] : [0.85, 0.42, 0.56];
-        drawMesh(cylMesh, vp, sx, sc.h * 0.45, sc.z, 0, 0, sc.side * -0.18, 0.38, sc.h, 0.38, cCol, null, 22, 0.25, 3, 1, 3, 0, 0, 0.6);
-        drawMesh(sphereLoMesh, vp, sx + sc.side * 0.25, sc.h * 0.9, sc.z, 0, 0, 0, 0.85, 0.75, 0.85, cCol, null, 22, 0.3, 3, 2, 2, 0, 0, 0.65);
+        var cCol = si % 2 === 0 ? [0.14, 0.68, 0.64] : [0.88, 0.38, 0.54];
+        drawMesh(sphereLoMesh, vp, sx, 0.2, sc.z, 0, 0, 0, 0.95, 0.55, 0.95, [0.36, 0.42, 0.5], null, 14, 0.15, 3);
+        drawMesh(cylMesh, vp, sx, sc.h * 0.42, sc.z, 0, 0, sc.side * -0.1, 0.3, sc.h * 0.84, 0.3, cCol, null, 24, 0.25, 0);
+        drawMesh(sphereLoMesh, vp, sx + sc.side * 0.08, sc.h * 0.85, sc.z, 0, 0, 0, 0.34, 0.34, 0.34, cCol, null, 28, 0.35, 0);
+        drawMesh(cylMesh, vp, sx - sc.side * 0.22, sc.h * 0.72, sc.z, 0, 0, sc.side * 0.52, 0.22, sc.h * 0.44, 0.22, cCol, null, 24, 0.3, 0);
+        drawMesh(sphereLoMesh, vp, sx - sc.side * 0.34, sc.h * 0.9, sc.z, 0, 0, 0, 0.28, 0.28, 0.28, cCol, null, 28, 0.35, 0);
+        drawMesh(cylMesh, vp, sx + sc.side * 0.24, sc.h * 0.68, sc.z + 0.12, 0.18, 0, sc.side * -0.55, 0.2, sc.h * 0.4, 0.2, cCol, null, 24, 0.3, 0);
+        drawMesh(sphereLoMesh, vp, sx + sc.side * 0.36, sc.h * 0.84, sc.z + 0.16, 0, 0, 0, 0.26, 0.26, 0.26, cCol, null, 28, 0.35, 0);
       }
 
       drawZonesInWorld(vp);
@@ -1735,17 +1699,17 @@
         if (hz.z > 12 || hz.z < -105) continue;
         var hx = hz.lane * LANE_WIDTH;
         if (hz.kind === "enemy_shark") {
-          drawMesh(sphereMesh, vp, hx, hz.y, hz.z, 0, 0, 0, 0.82, 0.62, 1.9, [0.54, 0.65, 0.76], null, 54, 0.35, 1, 2, 2, 0, 0, 0.4);
-          drawMesh(coneMesh, vp, hx, hz.y + 0.5, hz.z, 0.2, 0, 0, 0.18, 0.65, 0.45, [0.42, 0.52, 0.62], null, 48, 0.3, 1, 1, 1, 0, 0, 0.35);
-          drawMesh(sphereLoMesh, vp, hx, hz.y - 0.14, hz.z + 0.1, 0, 0, 0, 0.68, 0.28, 1.5, [0.92, 0.96, 0.99], null, 40, 0.2, 1, 2, 2, 0, 0, 0.25);
+          drawMesh(sphereMesh, vp, hx, hz.y, hz.z, 0, 0, 0, 0.82, 0.62, 1.9, [0.46, 0.56, 0.68], null, 54, 0.35, 0);
+          drawMesh(coneMesh, vp, hx, hz.y + 0.5, hz.z, 0.2, 0, 0, 0.18, 0.65, 0.45, [0.36, 0.46, 0.58], null, 48, 0.3, 0);
+          drawMesh(sphereLoMesh, vp, hx, hz.y - 0.14, hz.z + 0.1, 0, 0, 0, 0.68, 0.28, 1.5, [0.92, 0.96, 0.99], null, 40, 0.2, 0);
         } else if (hz.kind === "jelly") {
           var bob = Math.sin(world.time * 5 + hz.phase) * 0.18;
-          drawMesh(sphereLoMesh, vp, hx, hz.y + bob, hz.z, 0, 0, 0, 0.96, 0.65, 0.96, [0.96, 0.38, 0.8], [0.42, 0.1, 0.34], 64, 0.8, 5, 2, 2, 0, 0, 0.35);
-          drawMesh(cylMesh, vp, hx - 0.22, hz.y - 0.48 + bob, hz.z, 0, 0, 0.15, 0.08, 0.75, 0.08, [0.98, 0.62, 0.92], [0.3, 0.1, 0.25], 40, 0.4, 5, 1, 2, 0, 0, 0.2);
-          drawMesh(cylMesh, vp, hx + 0.22, hz.y - 0.48 + bob, hz.z, 0, 0, -0.15, 0.08, 0.75, 0.08, [0.98, 0.62, 0.92], [0.3, 0.1, 0.25], 40, 0.4, 5, 1, 2, 0, 0, 0.2);
+          drawMesh(sphereLoMesh, vp, hx, hz.y + bob, hz.z, 0, 0, 0, 0.96, 0.65, 0.96, [0.96, 0.38, 0.8], [0.42, 0.1, 0.34], 64, 0.8, 0);
+          drawMesh(cylMesh, vp, hx - 0.22, hz.y - 0.48 + bob, hz.z, 0, 0, 0.15, 0.08, 0.75, 0.08, [0.98, 0.62, 0.92], [0.3, 0.1, 0.25], 40, 0.4, 0);
+          drawMesh(cylMesh, vp, hx + 0.22, hz.y - 0.48 + bob, hz.z, 0, 0, -0.15, 0.08, 0.75, 0.08, [0.98, 0.62, 0.92], [0.3, 0.1, 0.25], 40, 0.4, 0);
         } else {
-          drawMesh(sphereLoMesh, vp, hx, hz.y, hz.z, 0, 0.4, 0, 1.65, 1.25, 1.4, [0.68, 0.44, 0.34], null, 18, 0.2, 3, 2, 2, 0, 0, 0.65);
-          drawMesh(coneMesh, vp, hx - 0.35, hz.y + 0.65, hz.z, 0, 0, 0.25, 0.5, 0.75, 0.5, [0.88, 0.38, 0.48], null, 24, 0.25, 3, 1, 2, 0, 0, 0.6);
+          drawMesh(sphereLoMesh, vp, hx, hz.y, hz.z, 0, 0.4, 0, 1.65, 1.25, 1.4, [0.64, 0.42, 0.34], null, 18, 0.2, 3);
+          drawMesh(coneMesh, vp, hx - 0.35, hz.y + 0.65, hz.z, 0, 0, 0.25, 0.5, 0.75, 0.5, [0.88, 0.38, 0.48], null, 24, 0.25, 0);
         }
       }
 
@@ -1754,7 +1718,7 @@
         if (pr.z > 12 || pr.z < -105) continue;
         var px = pr.lane * LANE_WIDTH;
         var py = pr.y + Math.sin(world.time * 4 + pr.phase) * 0.12;
-        drawMesh(sphereLoMesh, vp, px, py, pr.z, 0, 0, 0, 0.66, 0.66, 0.66, [0.99, 0.92, 0.55], [0.42, 0.32, 0.08], 96, 0.7, 5, 1, 1, 0, 0, 0.15);
+        drawMesh(sphereLoMesh, vp, px, py, pr.z, 0, 0, 0, 0.66, 0.66, 0.66, [0.99, 0.92, 0.55], [0.42, 0.32, 0.08], 96, 0.7, 0);
       }
 
       drawSwimmer(vp);
@@ -1762,7 +1726,7 @@
 
       for (var bi = 0; bi < bubbles.length; bi++) {
         var bbl = bubbles[bi];
-        drawMesh(sphereLoMesh, vp, bbl.x, bbl.y, bbl.z, 0, 0, 0, bbl.size, bbl.size, bbl.size, bbl.col, [bbl.col[0] * 0.3, bbl.col[1] * 0.3, bbl.col[2] * 0.3], 64, 0.4, 5, 1, 1, 0, 0, 0.1);
+        drawMesh(sphereLoMesh, vp, bbl.x, bbl.y, bbl.z, 0, 0, 0, bbl.size, bbl.size, bbl.size, bbl.col, [bbl.col[0] * 0.3, bbl.col[1] * 0.3, bbl.col[2] * 0.3], 64, 0.4, 0);
       }
     }
 
