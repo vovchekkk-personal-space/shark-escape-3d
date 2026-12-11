@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Побег от Акулы 3D — VIDAA TV</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #041226;
+    color: #f8fafc;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+  }
+  .stage {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #041226;
+  }
+  #skyCanvas, #glCanvas, #fxCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #skyCanvas, #fxCanvas {
+    pointer-events: none;
+  }
+  .vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow: inset 0 0 110px rgba(0, 0, 0, 0);
+    transition: box-shadow 0.16s ease;
+  }
+  .vignette.grab {
+    box-shadow: inset 0 0 140px rgba(239, 68, 68, 0.65);
+  }
+  .vignette.boost {
+    box-shadow: inset 0 0 120px rgba(34, 211, 238, 0.48);
+  }
+  .hud {
+    position: absolute;
+    top: 2vh;
+    left: 2.5vw;
+    right: 2.5vw;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.6vw;
+    padding: 1.1vh 2vw;
+    background: rgba(4, 18, 38, 0.82);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 18px;
+    pointer-events: none;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .title {
+    font-size: clamp(18px, 2vw, 30px);
+    font-weight: 800;
+    color: #38bdf8;
+    letter-spacing: 0.02em;
+  }
+  .zone-pill {
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: clamp(12px, 1.15vw, 16px);
+    font-weight: 700;
+    background: rgba(34, 211, 238, 0.18);
+    color: #22d3ee;
+    border: 1px solid rgba(34, 211, 238, 0.42);
+  }
+  .progress-wrap {
+    flex: 1;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .progress-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: clamp(12px, 1.15vw, 16px);
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+  .progress-track {
+    position: relative;
+    height: 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #0284c7, #22d3ee, #34d399);
+    transition: width 0.1s linear;
+  }
+  .track-pin {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    transform: translateX(-2px);
+  }
+  .track-pin.grab {
+    background: #fb7185;
+  }
+  .track-pin.boost {
+    background: #facc15;
+  }
+  .stats {
+    display: flex;
+    align-items: center;
+    gap: 1.6vw;
+    font-size: clamp(15px, 1.6vw, 24px);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .stat span {
+    color: #94a3b8;
+    margin-right: 6px;
+    font-weight: 500;
+    font-size: 0.85em;
+  }
+  .stat strong {
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+  }
+  .hearts {
+    color: #fb7185;
+    letter-spacing: 3px;
+  }
+  .meters {
+    position: absolute;
+    top: 11.2vh;
+    left: 2.5vw;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .meter-card {
+    min-width: 255px;
+    padding: 8px 14px;
+    border-radius: 14px;
+    background: rgba(4, 18, 38, 0.8);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+  }
+  .meter-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    font-size: clamp(12px, 1.15vw, 16px);
+    font-weight: 700;
+    margin-bottom: 5px;
+    color: #e2e8f0;
+  }
+  .meter-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+  .meter-fill {
+    height: 100%;
+    width: 100%;
+    border-radius: 999px;
+    transition: width 0.08s linear;
+  }
+  .meter-fill.dash {
+    background: linear-gradient(90deg, #38bdf8, #34d399);
+  }
+  .meter-fill.gap {
+    background: linear-gradient(90deg, #ef4444, #f97316, #22d3ee);
+  }
+  .action-banner {
+    position: absolute;
+    top: 11.5vh;
+    right: 2.5vw;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .action-chip {
+    padding: 8px 18px;
+    border-radius: 14px;
+    background: rgba(4, 18, 38, 0.88);
+    border: 2px solid #22d3ee;
+    font-size: clamp(16px, 1.7vw, 24px);
+    font-weight: 800;
+    color: #f8fafc;
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 0.14s ease, transform 0.14s ease;
+  }
+  .action-chip.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .zone-alert {
+    padding: 8px 16px;
+    border-radius: 12px;
+    color: #fff;
+    font-size: clamp(14px, 1.45vw, 21px);
+    font-weight: 800;
+    display: none;
+  }
+  .zone-alert.visible {
+    display: block;
+  }
+  .zone-alert.grab {
+    background: rgba(220, 38, 38, 0.92);
+  }
+  .zone-alert.boost {
+    background: rgba(8, 145, 178, 0.92);
+  }
+  .music-btn {
+    position: absolute;
+    bottom: 6.2vh;
+    right: 2.5vw;
+    padding: 8px 14px;
+    border-radius: 12px;
+    background: rgba(4, 18, 38, 0.82);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    color: #38bdf8;
+    font-size: clamp(13px, 1.25vw, 17px);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .hint {
+    position: absolute;
+    bottom: 1.4vh;
+    left: 2vw;
+    right: 2vw;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: clamp(12px, 1.25vw, 18px);
+    color: #cbd5e1;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+    pointer-events: none;
+  }
+  .hint b {
+    color: #22d3ee;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(4, 16, 34, 0.85);
+    text-align: center;
+    padding: 3vh 4vw;
+    transition: opacity 0.2s ease;
+  }
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .overlay h1 {
+    font-size: clamp(32px, 4.4vw, 60px);
+    font-weight: 900;
+    margin-bottom: 1.2vh;
+    color: #38bdf8;
+  }
+  .overlay.gameover h1 {
+    color: #fb7185;
+  }
+  .overlay.victory h1 {
+    color: #34d399;
+  }
+  .overlay p {
+    font-size: clamp(16px, 1.8vw, 24px);
+    color: #e2e8f0;
+    max-width: 840px;
+    line-height: 1.45;
+    margin-bottom: 2.2vh;
+  }
+  .moves-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(180px, 250px));
+    gap: 12px;
+    margin-bottom: 2.6vh;
+  }
+  .move-box {
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(15, 35, 64, 0.88);
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    text-align: left;
+  }
+  .move-box strong {
+    display: block;
+    font-size: clamp(14px, 1.35vw, 19px);
+    color: #22d3ee;
+    margin-bottom: 3px;
+  }
+  .move-box span {
+    font-size: clamp(12px, 1.15vw, 16px);
+    color: #cbd5e1;
+  }
+  .btn-row {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .cta {
+    padding: 1.5vh 3.2vw;
+    border-radius: 16px;
+    border: 2px solid transparent;
+    font-size: clamp(18px, 1.9vw, 26px);
+    font-weight: 800;
+    cursor: pointer;
+    background: #22d3ee;
+    color: #041226;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+  .cta.secondary {
+    background: rgba(15, 35, 64, 0.92);
+    color: #f8fafc;
+    border-color: rgba(148, 163, 184, 0.45);
+  }
+  .cta.focused, .cta:focus {
+    outline: none;
+    transform: scale(1.06);
+    border-color: #facc15;
+    box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.35);
+  }
+  @media (max-width: 900px) {
+    .moves-grid {
+      grid-template-columns: repeat(2, minmax(140px, 1fr));
+    }
+    .progress-wrap {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <canvas id="skyCanvas"></canvas>
+  <canvas id="glCanvas"></canvas>
+  <canvas id="fxCanvas"></canvas>
+  <div class="vignette" id="vignette"></div>
+
+  <div class="hud">
+    <div class="brand">
+      <div class="title">ПОБЕГ ОТ АКУЛЫ</div>
+      <div class="zone-pill" id="zonePill">ОТКРЫТОЕ МОРЕ</div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-labels">
+        <span>СТАРТ</span>
+        <span id="distLabel">0 / 1500 м</span>
+        <span>БЕРЕГ</span>
+      </div>
+      <div class="progress-track" id="progressTrack">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><span>СЧЁТ</span><strong id="scoreVal">0</strong></div>
+      <div class="stat"><span>РЕКОРД</span><strong id="bestVal">0</strong></div>
+      <div class="hearts" id="heartsVal">♥♥♥</div>
+    </div>
+  </div>
+
+  <div class="meters">
+    <div class="meter-card">
+      <div class="meter-head"><span>РЫВОК / СПАСЕНИЕ</span><span id="dashState">ГОТОВ</span></div>
+      <div class="meter-bar"><div class="meter-fill dash" id="dashBar"></div></div>
+    </div>
+    <div class="meter-card">
+      <div class="meter-head"><span>ОТРЫВ ОТ ХИЩНИКОВ</span><span id="gapLabel">4.6 м</span></div>
+      <div class="meter-bar"><div class="meter-fill gap" id="gapBar"></div></div>
+    </div>
+  </div>
+
+  <div class="action-banner">
+    <div class="action-chip" id="actionChip">ПЛЫВИ!</div>
+    <div class="zone-alert grab" id="grabAlert">ХВАТАЕТ ЗА НОГУ! ЖМИ OK!</div>
+    <div class="zone-alert boost" id="boostAlert">ТУРБО-ТЕЧЕНИЕ! УБЫСТРЕНИЕ!</div>
+  </div>
+
+  <button class="music-btn" id="musicBtn" type="button">9 · ЗВУК: ВКЛ</button>
+
+  <div class="hint">
+    <span><b>◀ ▶</b> Влево / Вправо</span>
+    <span><b>▲</b> Всплыть</span>
+    <span><b>▼</b> Нырок</span>
+    <span><b>OK / 1</b> Рывок / Вырваться</span>
+    <span><b>Назад</b> Пауза</span>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <h1 id="overlayTitle">ПОБЕГ ОТ АКУЛЫ 3D</h1>
+    <p id="overlayDesc">За тобой гонятся большая белая акула, косатка, огромный кит и акула-молот! Уплывай к берегу: в красных местах тебя хватают за ногу и тащат назад, а в жёлтых потоках — резко убыстряют!</p>
+    <div class="moves-grid" id="movesGrid">
+      <div class="move-box"><strong>◀ / ▶ · Влево / Вправо</strong><span>Обплывай встречных акул и рифы</span></div>
+      <div class="move-box"><strong>▲ / ▼ · Всплыть / Нырок</strong><span>Плыви над рифами или ныряй под медуз</span></div>
+      <div class="move-box"><strong>OK / Пробел · Рывок</strong><span>Ускорение и быстрый отрыв из ловушки</span></div>
+      <div class="move-box"><strong>Красные зоны (140, 380...)</strong><span>В этих местах хватают за ногу и тащат назад</span></div>
+      <div class="move-box"><strong>Синие потоки (75, 280...)</strong><span>Мощное течение резко ускоряет тебя вперёд</span></div>
+      <div class="move-box"><strong>Хищники позади</strong><span>Белая акула, косатка, кит и акула-молот</span></div>
+    </div>
+    <div class="btn-row">
+      <button class="cta focused" id="btnStory" type="button">ПЛЫТЬ К БЕРЕГУ (1500 м)</button>
+      <button class="cta secondary" id="btnEndless" type="button">БЕСКОНЕЧНЫЙ ЗАПЛЫВ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var skyCanvas = document.getElementById("skyCanvas");
+  var skyCtx = skyCanvas.getContext("2d");
+  var glCanvas = document.getElementById("glCanvas");
+  var fxCanvas = document.getElementById("fxCanvas");
+  var fx = fxCanvas.getContext("2d");
+  var vignette = document.getElementById("vignette");
+  var zonePill = document.getElementById("zonePill");
+  var distLabel = document.getElementById("distLabel");
+  var progressTrack = document.getElementById("progressTrack");
+  var progressFill = document.getElementById("progressFill");
+  var scoreVal = document.getElementById("scoreVal");
+  var bestVal = document.getElementById("bestVal");
+  var heartsVal = document.getElementById("heartsVal");
+  var dashState = document.getElementById("dashState");
+  var dashBar = document.getElementById("dashBar");
+  var gapLabel = document.getElementById("gapLabel");
+  var gapBar = document.getElementById("gapBar");
+  var actionChip = document.getElementById("actionChip");
+  var grabAlert = document.getElementById("grabAlert");
+  var boostAlert = document.getElementById("boostAlert");
+  var musicBtn = document.getElementById("musicBtn");
+  var overlay = document.getElementById("overlay");
+  var overlayTitle = document.getElementById("overlayTitle");
+  var overlayDesc = document.getElementById("overlayDesc");
+  var movesGrid = document.getElementById("movesGrid");
+  var btnStory = document.getElementById("btnStory");
+  var btnEndless = document.getElementById("btnEndless");
+
+  var LANE_WIDTH = 2.6;
+  var GOAL_DIST = 1500;
+  var MAX_GAP = 6.8;
+  var GRAB_SPOTS = [140, 380, 620, 860, 1100, 1340];
+  var BOOST_SPOTS = [75, 280, 520, 760, 1000, 1240];
+
+  function buildTrackPins() {
+    for (var i = 0; i < GRAB_SPOTS.length; i++) {
+      var gPin = document.createElement("div");
+      gPin.className = "track-pin grab";
+      gPin.style.left = ((GRAB_SPOTS[i] / GOAL_DIST) * 100) + "%";
+      progressTrack.appendChild(gPin);
+    }
+    for (var j = 0; j < BOOST_SPOTS.length; j++) {
+      var bPin = document.createElement("div");
+      bPin.className = "track-pin boost";
+      bPin.style.left = ((BOOST_SPOTS[j] / GOAL_DIST) * 100) + "%";
+      progressTrack.appendChild(bPin);
+    }
+  }
+  buildTrackPins();
+
+  var gl = null;
+  var program = null;
+  var uMvpLoc = null;
+  var uModelLoc = null;
+  var uColorLoc = null;
+  var uEmissiveLoc = null;
+  var uLightDirLoc = null;
+  var cubeMesh = null;
+  var octMesh = null;
+  var flatMesh = null;
+
+  var state = "menu";
+  var endlessMode = false;
+  var focusBtn = 0;
+  var bestScore = Number(localStorage.getItem("shark_escape_best") || "0");
+  bestVal.textContent = String(bestScore);
+
+  var audioCtx = null;
+  var musicMuted = false;
+  var musicTimer = 0;
+  var musicStep = 0;
+
+  var world = {
+    dist: 0,
+    speed: 14,
+    score: 0,
+    hearts: 3,
+    chaseGap: 4.6,
+    shake: 0,
+    spawnTimer: 0.7,
+    sceneryZ: 0,
+    time: 0,
+    triggeredGrabs: {},
+    triggeredBoosts: {},
+    nextZoneIdx: 0
+  };
+
+  var player = {
+    lane: 0,
+    x: 0,
+    y: 1.25,
+    targetY: 1.25,
+    dashTimer: 0,
+    dashCooldown: 0,
+    boostTimer: 0,
+    grabbedTimer: 0,
+    grabProgress: 0,
+    invuln: 0,
+    swimPhase: 0,
+    tilt: 0
+  };
+
+  var hazards = [];
+  var zones = [];
+  var pearls = [];
+  var bubbles = [];
+  var scenery = [];
+  var bgBubbles = [];
+
+  for (var bb = 0; bb < 55; bb++) {
+    bgBubbles.push({
+      x: Math.random(),
+      y: Math.random(),
+      r: 2 + Math.random() * 5,
+      sp: 0.04 + Math.random() * 0.09
+    });
+  }
+
+  var predators = [
+    { kind: "shark", laneOffset: -1.85, zOffset: 0.1, phase: 0.0, yBase: 1.2, scale: 1.05 },
+    { kind: "orca", laneOffset: -0.6, zOffset: 0.65, phase: 1.7, yBase: 1.4, scale: 1.05 },
+    { kind: "whale", laneOffset: 1.85, zOffset: 1.65, phase: 2.9, yBase: 1.95, scale: 1.12 },
+    { kind: "hammer", laneOffset: 0.68, zOffset: 0.3, phase: 4.1, yBase: 0.95, scale: 0.92 }
+  ];
+
+  var actionTimer = 0;
+  function showAction(text, color) {
+    actionChip.textContent = text;
+    actionChip.style.borderColor = color || "#22d3ee";
+    actionChip.classList.add("visible");
+    actionTimer = 0.95;
+  }
+
+  function ensureAudio() {
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(function () {});
+    }
+  }
+
+  function playTone(freq, dur, type, vol, endFreq) {
+    if (musicMuted || !audioCtx) return;
+    var now = audioCtx.currentTime;
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.type = type || "triangle";
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + dur);
+    }
+    gain.gain.setValueAtTime(vol || 0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  }
+
+  function toggleMusic() {
+    musicMuted = !musicMuted;
+    musicBtn.textContent = musicMuted ? "9 · ЗВУК: ВЫКЛ" : "9 · ЗВУК: ВКЛ";
+    musicBtn.style.color = musicMuted ? "#94a3b8" : "#38bdf8";
+  }
+
+  function updateMusic(dt) {
+    if (musicMuted || state !== "playing" || !audioCtx) return;
+    musicTimer -= dt;
+    if (musicTimer > 0) return;
+    musicTimer = player.grabbedTimer > 0 ? 0.12 : 0.2;
+    var bass = [98, 98, 130.8, 110, 98, 146.8, 130.8, 110];
+    var lead = [392, 440, 493.8, 587.3, 523.2, 493.8, 440, 392];
+    var bNote = bass[musicStep % bass.length];
+    var lNote = lead[musicStep % lead.length];
+    playTone(bNote, 0.16, "triangle", 0.025, bNote * 0.9);
+    if (musicStep % 2 === 0) {
+      playTone(lNote, 0.14, "sine", 0.022, lNote);
+    }
+    musicStep++;
+  }
+
+  function initGL() {
+    gl = glCanvas.getContext("webgl", { antialias: true, alpha: true });
+    if (!gl) return;
+
+    var vsSrc = [
+      "attribute vec3 aPos;",
+      "attribute vec3 aNorm;",
+      "uniform mat4 uMvp;",
+      "uniform mat4 uModel;",
+      "varying vec3 vNorm;",
+      "void main(){",
+      "  vNorm = normalize(mat3(uModel) * aNorm);",
+      "  gl_Position = uMvp * vec4(aPos, 1.0);",
+      "}"
+    ].join("\n");
+
+    var fsSrc = [
+      "precision mediump float;",
+      "uniform vec3 uColor;",
+      "uniform vec3 uEmissive;",
+      "uniform vec3 uLightDir;",
+      "varying vec3 vNorm;",
+      "void main(){",
+      "  float diff = max(dot(normalize(vNorm), normalize(uLightDir)), 0.0);",
+      "  vec3 col = uColor * (0.45 + 0.65 * diff) + uEmissive;",
+      "  gl_FragColor = vec4(col, 1.0);",
+      "}"
+    ].join("\n");
+
+    function compile(type, src) {
+      var s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return s;
+    }
+
+    program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(program);
+    gl.useProgram(program);
+
+    uMvpLoc = gl.getUniformLocation(program, "uMvp");
+    uModelLoc = gl.getUniformLocation(program, "uModel");
+    uColorLoc = gl.getUniformLocation(program, "uColor");
+    uEmissiveLoc = gl.getUniformLocation(program, "uEmissive");
+    uLightDirLoc = gl.getUniformLocation(program, "uLightDir");
+
+    cubeMesh = makeCubeMesh();
+    octMesh = makeOctMesh();
+    flatMesh = makeFlatMesh();
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(0, 0, 0, 0);
+  }
+
+  function createMesh(positions, normals) {
+    var posBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+
+    var normBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normals), gl.STATIC_DRAW);
+
+    return { posBuf: posBuf, normBuf: normBuf, count: positions.length / 3 };
+  }
+
+  function makeCubeMesh() {
+    var p = [];
+    var n = [];
+    var faces = [
+      [[0,0,1],  [-0.5,-0.5,0.5], [0.5,-0.5,0.5], [0.5,0.5,0.5], [-0.5,0.5,0.5]],
+      [[0,0,-1], [0.5,-0.5,-0.5], [-0.5,-0.5,-0.5], [-0.5,0.5,-0.5], [0.5,0.5,-0.5]],
+      [[1,0,0],  [0.5,-0.5,0.5], [0.5,-0.5,-0.5], [0.5,0.5,-0.5], [0.5,0.5,0.5]],
+      [[-1,0,0], [-0.5,-0.5,-0.5], [-0.5,-0.5,0.5], [-0.5,0.5,0.5], [-0.5,0.5,-0.5]],
+      [[0,1,0],  [-0.5,0.5,0.5], [0.5,0.5,0.5], [0.5,0.5,-0.5], [-0.5,0.5,-0.5]],
+      [[0,-1,0], [-0.5,-0.5,-0.5], [0.5,-0.5,-0.5], [0.5,-0.5,0.5], [-0.5,-0.5,0.5]]
+    ];
+    for (var i = 0; i < faces.length; i++) {
+      var f = faces[i];
+      var nm = f[0];
+      var idx = [1, 2, 3, 1, 3, 4];
+      for (var k = 0; k < idx.length; k++) {
+        p.push(f[idx[k]][0], f[idx[k]][1], f[idx[k]][2]);
+        n.push(nm[0], nm[1], nm[2]);
+      }
+    }
+    return createMesh(p, n);
+  }
+
+  function makeOctMesh() {
+    var p = [];
+    var n = [];
+    var top = [0, 0.6, 0];
+    var bot = [0, -0.6, 0];
+    var ring = [[0.5,0,0], [0,0,0.5], [-0.5,0,0], [0,0,-0.5]];
+    function addTri(a, b, c) {
+      var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      var vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      var nx = uy * vz - uz * vy;
+      var ny = uz * vx - ux * vz;
+      var nz = ux * vy - uy * vx;
+      var len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      p.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
+      n.push(nx,ny,nz, nx,ny,nz, nx,ny,nz);
+    }
+    for (var i = 0; i < 4; i++) {
+      var a = ring[i];
+      var b = ring[(i + 1) % 4];
+      addTri(top, b, a);
+      addTri(bot, a, b);
+    }
+    return createMesh(p, n);
+  }
+
+  function makeFlatMesh() {
+    var p = [-0.5,0,0.5, 0.5,0,0.5, 0.5,0,-0.5, -0.5,0,0.5, 0.5,0,-0.5, -0.5,0,-0.5];
+    var n = [0,1,0, 0,1,0, 0,1,0, 0,1,0, 0,1,0, 0,1,0];
+    return createMesh(p, n);
+  }
+
+  function mulMat4(a, b) {
+    var out = new Float32Array(16);
+    for (var c = 0; c < 4; c++) {
+      for (var r = 0; r < 4; r++) {
+        out[c * 4 + r] =
+          a[r] * b[c * 4] +
+          a[4 + r] * b[c * 4 + 1] +
+          a[8 + r] * b[c * 4 + 2] +
+          a[12 + r] * b[c * 4 + 3];
+      }
+    }
+    return out;
+  }
+
+  function perspectiveMat(fov, aspect, near, far) {
+    var f = 1 / Math.tan(fov / 2);
+    var nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0
+    ]);
+  }
+
+  function lookAtMat(eye, target, up) {
+    var zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    var zl = Math.hypot(zx, zy, zz) || 1;
+    zx /= zl; zy /= zl; zz /= zl;
+    var xx = up[1] * zz - up[2] * zy;
+    var xy = up[2] * zx - up[0] * zz;
+    var xz = up[0] * zy - up[1] * zx;
+    var xl = Math.hypot(xx, xy, xz) || 1;
+    xx /= xl; xy /= xl; xz /= xl;
+    var yx = zy * xz - zz * xy;
+    var yy = zz * xx - zx * xz;
+    var yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+      1
+    ]);
+  }
+
+  function modelMat(x, y, z, rx, ry, rz, sx, sy, sz) {
+    var cx = Math.cos(rx), sxr = Math.sin(rx);
+    var cy = Math.cos(ry), syr = Math.sin(ry);
+    var cz = Math.cos(rz), szr = Math.sin(rz);
+
+    var m00 = cy * cz * sx;
+    var m01 = (sxr * syr * cz + cx * szr) * sx;
+    var m02 = (-cx * syr * cz + sxr * szr) * sx;
+
+    var m10 = -cy * szr * sy;
+    var m11 = (-sxr * syr * szr + cx * cz) * sy;
+    var m12 = (cx * syr * szr + sxr * cz) * sy;
+
+    var m20 = syr * sz;
+    var m21 = -sxr * cy * sz;
+    var m22 = cx * cy * sz;
+
+    return new Float32Array([
+      m00, m01, m02, 0,
+      m10, m11, m12, 0,
+      m20, m21, m22, 0,
+      x, y, z, 1
+    ]);
+  }
+
+  function drawMesh(mesh, vp, x, y, z, rx, ry, rz, sx, sy, sz, col, em) {
+    if (!gl || !mesh) return;
+    var m = modelMat(x, y, z, rx, ry, rz, sx, sy, sz);
+    var mvp = mulMat4(vp, m);
+
+    var posLoc = gl.getAttribLocation(program, "aPos");
+    var normLoc = gl.getAttribLocation(program, "aNorm");
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.posBuf);
+    gl.enableVertexAttribArray(posLoc);
+    gl.vertexAttribPointer(posLoc, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normBuf);
+    gl.enableVertexAttribArray(normLoc);
+    gl.vertexAttribPointer(normLoc, 3, gl.FLOAT, false, 0, 0);
+
+    gl.uniformMatrix4fv(uMvpLoc, false, mvp);
+    gl.uniformMatrix4fv(uModelLoc, false, m);
+    gl.uniform3fv(uColorLoc, col);
+    gl.uniform3fv(uEmissiveLoc, em || [0, 0, 0]);
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  }
+
+  function spawnBubbles(x, y, z, col, count, spd) {
+    for (var i = 0; i < count; i++) {
+      bubbles.push({
+        x: x + (Math.random() - 0.5) * 0.6,
+        y: y + (Math.random() - 0.5) * 0.5,
+        z: z + (Math.random() - 0.5) * 0.5,
+        vx: (Math.random() - 0.5) * spd,
+        vy: 1.5 + Math.random() * spd,
+        vz: (Math.random() - 0.5) * spd + 3,
+        life: 0.4 + Math.random() * 0.4,
+        size: 0.1 + Math.random() * 0.14,
+        col: col
+      });
+    }
+  }
+
+  var popups = [];
+  function addPopup(text, color) {
+    popups.push({
+      text: text,
+      color: color || "#22d3ee",
+      x: fxCanvas.width * 0.5 + (Math.random() - 0.5) * 140,
+      y: fxCanvas.height * 0.4,
+      life: 1.05
+    });
+  }
+
+  function resetGame(isEndless) {
+    endlessMode = Boolean(isEndless);
+    world.dist = 0;
+    world.speed = 14.5;
+    world.score = 0;
+    world.hearts = 3;
+    world.chaseGap = 4.6;
+    world.shake = 0;
+    world.spawnTimer = 0.7;
+    world.sceneryZ = 0;
+    world.time = 0;
+    world.triggeredGrabs = {};
+    world.triggeredBoosts = {};
+
+    player.lane = 0;
+    player.x = 0;
+    player.y = 1.25;
+    player.targetY = 1.25;
+    player.dashTimer = 0;
+    player.dashCooldown = 0;
+    player.boostTimer = 0;
+    player.grabbedTimer = 0;
+    player.grabProgress = 0;
+    player.invuln = 0;
+    player.swimPhase = 0;
+    player.tilt = 0;
+
+    hazards = [];
+    zones = [];
+    pearls = [];
+    bubbles = [];
+    popups = [];
+    scenery = [];
+
+    for (var z = 4; z >= -96; z -= 8) {
+      scenery.push({ z: z, side: -1, h: 1.2 + Math.random() * 2.2 });
+      scenery.push({ z: z, side: 1, h: 1.2 + Math.random() * 2.2 });
+    }
+
+    for (var g = 0; g < GRAB_SPOTS.length; g++) {
+      zones.push({ kind: "grab", distMark: GRAB_SPOTS[g], id: g });
+    }
+    for (var b = 0; b < BOOST_SPOTS.length; b++) {
+      zones.push({ kind: "boost", distMark: BOOST_SPOTS[b], id: b });
+    }
+
+    state = "playing";
+    overlay.classList.add("hidden");
+    overlay.classList.remove("gameover", "victory");
+    showAction("ПЛЫВИ К БЕРЕГУ!", "#22d3ee");
+    playTone(180, 0.25, "sine", 0.07, 420);
+  }
+
+  function spawnHazardWave() {
+    if (!endlessMode && world.dist > GOAL_DIST - 45) return;
+    var lane = Math.floor(Math.random() * 3) - 1;
+    var r = Math.random();
+    if (r < 0.34) {
+      hazards.push({ kind: "enemy_shark", lane: lane, z: -78, y: 1.25, speed: 9.5, phase: Math.random() * 6, hit: false });
+    } else if (r < 0.62) {
+      hazards.push({ kind: "jelly", lane: lane, z: -76, y: 1.85, speed: 0, phase: Math.random() * 6, hit: false });
+    } else if (r < 0.84) {
+      hazards.push({ kind: "reef", lane: lane, z: -76, y: 0.65, speed: 0, phase: 0, hit: false });
+    } else {
+      var l2 = ((lane + 2) % 3) - 1;
+      hazards.push({ kind: "jelly", lane: lane, z: -76, y: 1.9, speed: 0, phase: 0, hit: false });
+      hazards.push({ kind: "reef", lane: l2, z: -76, y: 0.65, speed: 0, phase: 0, hit: false });
+    }
+
+    if (Math.random() < 0.78) {
+      var pLane = Math.floor(Math.random() * 3) - 1;
+      pearls.push({
+        lane: pLane,
+        z: -74 - Math.random() * 5,
+        y: Math.random() < 0.5 ? 0.8 : 2.1,
+        taken: false,
+        phase: Math.random() * 6.28
+      });
+    }
+  }
+
+  function triggerGrab(mark) {
+    player.grabbedTimer = 1.65;
+    player.grabProgress = 0;
+    player.boostTimer = 0;
+    world.shake = 0.4;
+    showAction("ХВАТАЕТ ЗА НОГУ!", "#fb7185");
+    addPopup("ХВАТАЕТ ЗА НОГУ! ЖМИ OK!", "#fb7185");
+    playTone(135, 0.3, "sawtooth", 0.08, 60);
+    spawnBubbles(player.x, player.y, 0.6, [0.96, 0.25, 0.38], 16, 6);
+  }
+
+  function triggerBoost() {
+    player.boostTimer = 2.6;
+    player.grabbedTimer = 0;
+    world.score += 120;
+    showAction("УБЫСТРЕНИЕ!", "#facc15");
+    addPopup("ТУРБО-ТЕЧЕНИЕ! +120", "#22d3ee");
+    playTone(440, 0.22, "triangle", 0.07, 920);
+    spawnBubbles(player.x, player.y, 0.4, [0.22, 0.88, 0.98], 18, 7);
+  }
+
+  function triggerDashOrBreakFree() {
+    if (state !== "playing") return;
+    if (player.grabbedTimer > 0) {
+      player.grabProgress += 0.45;
+      playTone(360, 0.1, "triangle", 0.06, 580);
+      spawnBubbles(player.x, player.y, 0.5, [0.98, 0.85, 0.2], 8, 5);
+      if (player.grabProgress >= 1.0) {
+        player.grabbedTimer = 0;
+        player.dashTimer = 0.45;
+        world.chaseGap = Math.min(MAX_GAP, world.chaseGap + 0.65);
+        showAction("ВЫРВАЛСЯ!", "#34d399");
+        addPopup("ВЫРВАЛСЯ!", "#34d399");
+        playTone(540, 0.16, "triangle", 0.07, 860);
+      }
+      return;
+    }
+    if (player.dashCooldown > 0 || player.dashTimer > 0) return;
+    player.dashTimer = 0.55;
+    player.dashCooldown = 1.65;
+    player.invuln = Math.max(player.invuln, 0.48);
+    world.chaseGap = Math.min(MAX_GAP, world.chaseGap + 0.55);
+    showAction("РЫВОК!", "#34d399");
+    playTone(380, 0.15, "triangle", 0.06, 760);
+    spawnBubbles(player.x, player.y, 0.6, [0.22, 0.88, 0.98], 12, 5.5);
+  }
+
+  function moveLane(dir) {
+    if (state !== "playing") return;
+    var next = Math.max(-1, Math.min(1, player.lane + dir));
+    if (next !== player.lane) {
+      player.lane = next;
+      player.tilt = dir * 0.42;
+      playTone(dir < 0 ? 290 : 340, 0.07, "sine", 0.04, dir < 0 ? 230 : 400);
+    }
+  }
+
+  function moveDepth(dir) {
+    if (state !== "playing") return;
+    if (dir > 0) {
+      player.targetY = player.targetY < 1.2 ? 1.25 : 2.55;
+      showAction(player.targetY > 2.0 ? "ВСПЛЫТИЕ!" : "ЦЕНТР", "#38bdf8");
+      playTone(360, 0.09, "sine", 0.04, 520);
+    } else {
+      player.targetY = player.targetY > 1.8 ? 1.25 : 0.5;
+      showAction(player.targetY < 0.8 ? "НЫРОК!" : "ЦЕНТР", "#22d3ee");
+      playTone(300, 0.09, "sine", 0.04, 170);
+    }
+  }
+
+  function hurtPlayer(reason) {
+    if (player.invuln > 0) return;
+    world.hearts -= 1;
+    world.chaseGap = Math.max(0.25, world.chaseGap - 1.5);
+    world.shake = 0.4;
+    player.invuln = 1.2;
+    showAction(reason, "#fb7185");
+    addPopup(reason, "#fb7185");
+    playTone(140, 0.25, "sawtooth", 0.08, 55);
+    spawnBubbles(player.x, player.y, 0, [0.98, 0.3, 0.35], 14, 6);
+    if (world.hearts <= 0 || world.chaseGap <= 0.3) {
+      endGame(false);
+    }
+  }
+
+  function endGame(victory) {
+    state = victory ? "victory" : "gameover";
+    var finalScore = Math.floor(world.score);
+    if (finalScore > bestScore) {
+      bestScore = finalScore;
+      localStorage.setItem("shark_escape_best", String(bestScore));
+      bestVal.textContent = String(bestScore);
+    }
+    overlay.classList.remove("hidden", "gameover", "victory");
+    overlay.classList.add(victory ? "victory" : "gameover");
+    movesGrid.style.display = "none";
+    if (victory) {
+      overlayTitle.textContent = "ТЫ ДОПЛЫЛ ДО БЕРЕГА!";
+      overlayDesc.textContent = "Акула, косатка и кит остались в глубине! Дистанция 1500 м пройдена, счёт: " + finalScore + ".";
+      playTone(523, 0.16, "triangle", 0.08, 659);
+      playTone(784, 0.32, "triangle", 0.08, 1046);
+    } else {
+      overlayTitle.textContent = "ХИЩНИКИ ДОГНАЛИ!";
+      overlayDesc.textContent = "Морская стая настигла тебя на отметке " + Math.floor(world.dist) + " м. Счёт: " + finalScore + ".";
+      playTone(165, 0.35, "sawtooth", 0.09, 55);
+    }
+    btnStory.textContent = "ПЛЫТЬ СНОВА (1500 м)";
+    btnEndless.textContent = "БЕСКОНЕЧНЫЙ ЗАПЛЫВ";
+    focusBtn = 0;
+    syncButtonFocus();
+  }
+
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused";
+      overlay.classList.remove("hidden", "gameover", "victory");
+      movesGrid.style.display = "grid";
+      overlayTitle.textContent = "ПАУЗА";
+      overlayDesc.textContent = "Переведи дух на отметке " + Math.floor(world.dist) + " м.";
+      btnStory.textContent = "ПРОДОЛЖИТЬ";
+      btnEndless.textContent = "НАЧАТЬ ЗАНОВО";
+      focusBtn = 0;
+      syncButtonFocus();
+    } else if (state === "paused") {
+      state = "playing";
+      overlay.classList.add("hidden");
+    }
+  }
+
+  function syncButtonFocus() {
+    btnStory.classList.toggle("focused", focusBtn === 0);
+    btnEndless.classList.toggle("focused", focusBtn === 1);
+  }
+
+  function activateFocusedButton() {
+    ensureAudio();
+    if (state === "paused") {
+      if (focusBtn === 0) togglePause();
+      else resetGame(endlessMode);
+      return;
+    }
+    resetGame(focusBtn === 1);
+  }
+
+  function update(dt) {
+    world.time += dt;
+    if (actionTimer > 0) {
+      actionTimer -= dt;
+      if (actionTimer <= 0) actionChip.classList.remove("visible");
+    }
+
+    for (var bb = 0; bb < bgBubbles.length; bb++) {
+      bgBubbles[bb].y -= bgBubbles[bb].sp * dt;
+      if (bgBubbles[bb].y < -0.05) {
+        bgBubbles[bb].y = 1.05;
+        bgBubbles[bb].x = Math.random();
+      }
+    }
+
+    if (state !== "playing") return;
+
+    updateMusic(dt);
+
+    if (world.shake > 0) world.shake = Math.max(0, world.shake - dt * 1.5);
+    if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+    if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+    if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
+    if (player.boostTimer > 0) {
+      player.boostTimer = Math.max(0, player.boostTimer - dt);
+      if (Math.random() < 0.7) {
+        bubbles.push({
+          x: player.x + (Math.random() - 0.5) * 0.7,
+          y: player.y + (Math.random() - 0.5) * 0.5,
+          z: 0.7,
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: (Math.random() - 0.5) * 1.2,
+          vz: 14,
+          life: 0.35,
+          size: 0.14,
+          col: [0.22, 0.92, 0.98]
+        });
+      }
+    }
+
+    var baseSpeed = 14.5 + Math.min(8.5, world.dist / 190);
+    if (player.grabbedTimer > 0) {
+      player.grabbedTimer = Math.max(0, player.grabbedTimer - dt);
+      world.speed = -9.5;
+      world.chaseGap = Math.max(0.35, world.chaseGap - dt * 1.35);
+      if (player.grabbedTimer === 0) {
+        showAction("СВОБОДЕН!", "#34d399");
+      }
+    } else if (player.boostTimer > 0) {
+      world.speed = baseSpeed * 2.05;
+      world.chaseGap = Math.min(MAX_GAP, world.chaseGap + dt * 0.95);
+    } else if (player.dashTimer > 0) {
+      world.speed = baseSpeed * 1.55;
+    } else {
+      world.speed = baseSpeed;
+      world.chaseGap = Math.min(MAX_GAP, world.chaseGap + dt * 0.12);
+    }
+
+    var stepDist = world.speed * dt;
+    world.dist = Math.max(0, world.dist + stepDist);
+    if (stepDist > 0) {
+      world.score += stepDist * (player.boostTimer > 0 ? 1.9 : 1.15);
+    }
+
+    if (!endlessMode && world.dist >= GOAL_DIST) {
+      world.dist = GOAL_DIST;
+      endGame(true);
+      return;
+    }
+    if (world.chaseGap <= 0.3) {
+      endGame(false);
+      return;
+    }
+
+    for (var gi = 0; gi < GRAB_SPOTS.length; gi++) {
+      var gMark = GRAB_SPOTS[gi];
+      var gKey = endlessMode ? gMark + "_" + Math.floor(world.dist / 1500) : String(gMark);
+      var realMark = endlessMode ? gMark + Math.floor(world.dist / 1500) * 1500 : gMark;
+      if (!world.triggeredGrabs[gKey] && world.dist >= realMark && world.dist <= realMark + 8) {
+        world.triggeredGrabs[gKey] = true;
+        triggerGrab(realMark);
+      }
+    }
+
+    for (var bi = 0; bi < BOOST_SPOTS.length; bi++) {
+      var bMark = BOOST_SPOTS[bi];
+      var bKey = endlessMode ? bMark + "_" + Math.floor(world.dist / 1500) : String(bMark);
+      var realBoost = endlessMode ? bMark + Math.floor(world.dist / 1500) * 1500 : bMark;
+      if (!world.triggeredBoosts[bKey] && world.dist >= realBoost && world.dist <= realBoost + 8) {
+        world.triggeredBoosts[bKey] = true;
+        triggerBoost();
+      }
+    }
+
+    var targetX = player.lane * LANE_WIDTH;
+    player.x += (targetX - player.x) * Math.min(1, dt * 11);
+    player.y += (player.targetY - player.y) * Math.min(1, dt * 9);
+    player.tilt *= Math.pow(0.06, dt);
+    player.swimPhase += dt * (player.boostTimer > 0 ? 16 : 9.5);
+
+    world.spawnTimer -= dt;
+    if (world.spawnTimer <= 0 && stepDist > 0) {
+      spawnHazardWave();
+      world.spawnTimer = Math.max(0.55, 1.18 - world.dist / 3500 - Math.random() * 0.2);
+    }
+
+    world.sceneryZ += stepDist;
+    while (world.sceneryZ >= 8) {
+      world.sceneryZ -= 8;
+      scenery.push({ z: -96, side: -1, h: 1.2 + Math.random() * 2.4 });
+      scenery.push({ z: -96, side: 1, h: 1.2 + Math.random() * 2.4 });
+    }
+    while (world.sceneryZ < -8) {
+      world.sceneryZ += 8;
+    }
+    for (var si = scenery.length - 1; si >= 0; si--) {
+      scenery[si].z += stepDist;
+      if (scenery[si].z > 14 || scenery[si].z < -105) {
+        if (scenery[si].z > 14) scenery[si].z -= 104;
+      }
+    }
+
+    for (var hi = hazards.length - 1; hi >= 0; hi--) {
+      var hz = hazards[hi];
+      hz.z += stepDist + hz.speed * dt;
+      var hx = hz.lane * LANE_WIDTH;
+      if (!hz.hit && Math.abs(player.x - hx) < 1.2 && Math.abs(hz.z) < 0.95 && Math.abs(player.y - hz.y) < 0.72) {
+        hz.hit = true;
+        hurtPlayer(hz.kind === "enemy_shark" ? "УКУС АКУЛЫ!" : (hz.kind === "jelly" ? "ОЖОГ МЕДУЗЫ!" : "РИФ!"));
+      }
+      if (hz.z > 12) hazards.splice(hi, 1);
+    }
+
+    for (var pi = pearls.length - 1; pi >= 0; pi--) {
+      var pr = pearls[pi];
+      pr.z += stepDist;
+      var px = pr.lane * LANE_WIDTH;
+      if (!pr.taken && Math.abs(player.x - px) < 1.25 && Math.abs(pr.z) < 0.95 && Math.abs(player.y - pr.y) < 0.85) {
+        pr.taken = true;
+        world.score += 100;
+        player.dashCooldown = Math.max(0, player.dashCooldown - 0.6);
+        world.chaseGap = Math.min(MAX_GAP, world.chaseGap + 0.35);
+        addPopup("+100 ЖЕМЧУЖИНА!", "#facc15");
+        playTone(680, 0.12, "triangle", 0.06, 1020);
+        spawnBubbles(px, pr.y, 0, [0.99, 0.9, 0.3], 8, 4);
+      }
+      if (pr.taken || pr.z > 12) pearls.splice(pi, 1);
+    }
+
+    for (var bi2 = bubbles.length - 1; bi2 >= 0; bi2--) {
+      var bbl = bubbles[bi2];
+      bbl.life -= dt;
+      bbl.x += bbl.vx * dt;
+      bbl.y += bbl.vy * dt;
+      bbl.z += bbl.vz * dt;
+      if (bbl.life <= 0) bubbles.splice(bi2, 1);
+    }
+
+    for (var pui = popups.length - 1; pui >= 0; pui--) {
+      var pp = popups[pui];
+      pp.life -= dt * 1.1;
+      pp.y -= dt * 48;
+      if (pp.life <= 0) popups.splice(pui, 1);
+    }
+
+    updateHUD();
+  }
+
+  function updateHUD() {
+    if (endlessMode) {
+      zonePill.textContent = "БЕСКОНЕЧНЫЙ ЗАПЛЫВ";
+      distLabel.textContent = Math.floor(world.dist) + " м";
+      progressFill.style.width = "100%";
+    } else {
+      zonePill.textContent = world.dist < 500 ? "ОТКРЫТОЕ МОРЕ" : (world.dist < 1000 ? "АКУЛИЙ РИФ" : "РЫВОК К БЕРЕГУ");
+      distLabel.textContent = Math.floor(world.dist) + " / " + GOAL_DIST + " м";
+      progressFill.style.width = Math.min(100, (world.dist / GOAL_DIST) * 100).toFixed(1) + "%";
+    }
+    scoreVal.textContent = String(Math.floor(world.score));
+    heartsVal.textContent = "♥".repeat(Math.max(0, world.hearts)) + "♡".repeat(Math.max(0, 3 - world.hearts));
+
+    var dashReady = Math.max(0, 1 - player.dashCooldown / 1.65);
+    dashBar.style.width = Math.round(dashReady * 100) + "%";
+    dashState.textContent = player.dashCooldown <= 0 ? "ГОТОВ" : player.dashCooldown.toFixed(1) + "с";
+
+    gapLabel.textContent = world.chaseGap.toFixed(1) + " м";
+    gapBar.style.width = Math.round((world.chaseGap / MAX_GAP) * 100) + "%";
+
+    vignette.classList.toggle("grab", player.grabbedTimer > 0 || world.chaseGap < 2.2);
+    vignette.classList.toggle("boost", player.boostTimer > 0 && player.grabbedTimer <= 0);
+    grabAlert.classList.toggle("visible", player.grabbedTimer > 0);
+    boostAlert.classList.toggle("visible", player.boostTimer > 0);
+  }
+
+  function drawSwimmer(vp) {
+    if (player.invuln > 0 && Math.floor(world.time * 16) % 2 === 0) return;
+    var px = player.x;
+    var py = player.y;
+    var pz = 0;
+    var kick = Math.sin(player.swimPhase);
+    var suit = player.boostTimer > 0 ? [0.13, 0.83, 0.93] : [0.02, 0.52, 0.78];
+    var skin = [0.97, 0.82, 0.68];
+
+    drawMesh(cubeMesh, vp, px, py, pz, 0.12, 0, -player.tilt * 0.5, 0.52, 0.34, 1.05, suit);
+    drawMesh(cubeMesh, vp, px, py + 0.14, pz - 0.66, 0, 0, -player.tilt * 0.3, 0.38, 0.36, 0.38, skin);
+    drawMesh(cubeMesh, vp, px, py + 0.18, pz - 0.86, 0, 0, 0, 0.34, 0.14, 0.08, [0.14, 0.82, 0.93], [0.06, 0.25, 0.35]);
+
+    drawMesh(cubeMesh, vp, px - 0.36, py + kick * 0.18, pz - 0.35, kick * 0.5, 0, 0, 0.15, 0.15, 0.52, skin);
+    drawMesh(cubeMesh, vp, px + 0.36, py - kick * 0.18, pz - 0.35, -kick * 0.5, 0, 0, 0.15, 0.15, 0.52, skin);
+
+    drawMesh(cubeMesh, vp, px - 0.16, py + kick * 0.22, pz + 0.72, kick * 0.45, 0, 0, 0.16, 0.14, 0.55, [0.98, 0.8, 0.14]);
+    drawMesh(cubeMesh, vp, px + 0.16, py - kick * 0.22, pz + 0.72, -kick * 0.45, 0, 0, 0.16, 0.14, 0.55, [0.98, 0.8, 0.14]);
+
+    if (player.grabbedTimer > 0) {
+      var tug = Math.sin(world.time * 18) * 0.15;
+      drawMesh(cubeMesh, vp, px + tug, py - 0.15, pz + 1.15, 0.25, tug, 0, 0.28, 0.28, 1.25, [0.85, 0.18, 0.35], [0.35, 0.04, 0.1]);
+      drawMesh(octMesh, vp, px, py, pz + 0.85, 0, world.time * 6, 0, 0.55, 0.45, 0.55, [0.96, 0.25, 0.38], [0.3, 0.05, 0.1]);
+    }
+  }
+
+  function drawPredator(vp, p) {
+    var visualGap = 1.85 + (world.chaseGap / MAX_GAP) * 3.4;
+    var pz = visualGap + p.zOffset;
+    var px = player.x * 0.5 + p.laneOffset + Math.sin(world.time * 2.8 + p.phase) * 0.35;
+    var py = p.yBase + Math.sin(world.time * 3.2 + p.phase) * 0.18;
+    var tailWag = Math.sin(world.time * 9 + p.phase) * 0.38;
+    var s = p.scale;
+
+    if (p.kind === "shark") {
+      drawMesh(cubeMesh, vp, px, py, pz, 0, 0, 0, 0.85 * s, 0.68 * s, 2.2 * s, [0.42, 0.52, 0.62]);
+      drawMesh(cubeMesh, vp, px, py - 0.22 * s, pz, 0, 0, 0, 0.72 * s, 0.28 * s, 1.9 * s, [0.88, 0.92, 0.96]);
+      drawMesh(octMesh, vp, px, py + 0.62 * s, pz + 0.1 * s, -0.25, 0, 0, 0.22 * s, 0.75 * s, 0.55 * s, [0.35, 0.44, 0.54]);
+      drawMesh(cubeMesh, vp, px + tailWag * 0.3, py, pz + 1.3 * s, 0, tailWag, 0, 0.18 * s, 0.72 * s, 0.65 * s, [0.38, 0.48, 0.58]);
+      drawMesh(cubeMesh, vp, px, py - 0.05 * s, pz - 1.15 * s, 0, 0, 0, 0.58 * s, 0.22 * s, 0.28 * s, [0.96, 0.96, 0.98]);
+    } else if (p.kind === "orca") {
+      drawMesh(cubeMesh, vp, px, py, pz, 0, 0, 0, 0.92 * s, 0.78 * s, 2.35 * s, [0.09, 0.12, 0.18]);
+      drawMesh(cubeMesh, vp, px, py - 0.25 * s, pz - 0.2 * s, 0, 0, 0, 0.75 * s, 0.3 * s, 1.8 * s, [0.95, 0.97, 1.0]);
+      drawMesh(cubeMesh, vp, px - 0.38 * s, py + 0.12 * s, pz - 0.7 * s, 0, 0, 0, 0.18 * s, 0.16 * s, 0.32 * s, [0.95, 0.97, 1.0]);
+      drawMesh(cubeMesh, vp, px + 0.38 * s, py + 0.12 * s, pz - 0.7 * s, 0, 0, 0, 0.18 * s, 0.16 * s, 0.32 * s, [0.95, 0.97, 1.0]);
+      drawMesh(octMesh, vp, px, py + 0.78 * s, pz + 0.1 * s, -0.15, 0, 0, 0.2 * s, 1.05 * s, 0.5 * s, [0.09, 0.12, 0.18]);
+      drawMesh(cubeMesh, vp, px, py, pz + 1.35 * s, Math.sin(world.time * 7) * 0.25, 0, 0, 1.1 * s, 0.16 * s, 0.55 * s, [0.09, 0.12, 0.18]);
+    } else if (p.kind === "whale") {
+      drawMesh(cubeMesh, vp, px, py, pz, 0, 0, 0, 1.15 * s, 0.88 * s, 2.7 * s, [0.14, 0.35, 0.58]);
+      drawMesh(octMesh, vp, px, py, pz - 1.55 * s, Math.PI * 0.5, 0, 0, 1.0 * s, 1.2 * s, 0.78 * s, [0.14, 0.35, 0.58]);
+      drawMesh(cubeMesh, vp, px, py - 0.32 * s, pz, 0, 0, 0, 0.95 * s, 0.32 * s, 2.4 * s, [0.68, 0.82, 0.92]);
+      drawMesh(cubeMesh, vp, px, py, pz + 1.65 * s, Math.sin(world.time * 4.5) * 0.22, 0, 0, 1.65 * s, 0.16 * s, 0.65 * s, [0.12, 0.3, 0.52]);
+    } else {
+      drawMesh(cubeMesh, vp, px, py, pz, 0, 0, 0, 0.72 * s, 0.54 * s, 1.85 * s, [0.48, 0.54, 0.62]);
+      drawMesh(cubeMesh, vp, px, py + 0.05 * s, pz - 0.9 * s, 0, 0, 0, 1.35 * s, 0.22 * s, 0.32 * s, [0.48, 0.54, 0.62]);
+      drawMesh(octMesh, vp, px, py + 0.52 * s, pz + 0.1 * s, -0.2, 0, 0, 0.18 * s, 0.62 * s, 0.45 * s, [0.4, 0.46, 0.55]);
+    }
+  }
+
+  function drawZonesInWorld(vp) {
+    for (var i = 0; i < zones.length; i++) {
+      var zn = zones[i];
+      var mark = endlessMode ? zn.distMark + Math.floor(world.dist / 1500) * 1500 : zn.distMark;
+      var zPos = world.dist - mark;
+      if (zPos < -95 || zPos > 10) continue;
+
+      if (zn.kind === "grab") {
+        drawMesh(flatMesh, vp, 0, 0.04, zPos, 0, 0, 0, 9.8, 1, 7.2, [0.92, 0.16, 0.3], [0.42, 0.04, 0.08]);
+        for (var t = -3.4; t <= 3.4; t += 1.7) {
+          var sway = Math.sin(world.time * 6 + t) * 0.25;
+          drawMesh(cubeMesh, vp, t, 1.0, zPos, sway, 0, sway, 0.26, 2.0, 0.26, [0.78, 0.14, 0.38], [0.25, 0.02, 0.1]);
+        }
+      } else {
+        drawMesh(flatMesh, vp, 0, 0.04, zPos, 0, 0, 0, 9.8, 1, 7.2, [0.14, 0.85, 0.96], [0.06, 0.35, 0.45]);
+        drawMesh(cubeMesh, vp, -4.3, 1.8, zPos, 0, 0, 0, 0.32, 3.6, 0.32, [0.22, 0.9, 0.98], [0.1, 0.4, 0.48]);
+        drawMesh(cubeMesh, vp, 4.3, 1.8, zPos, 0, 0, 0, 0.32, 3.6, 0.32, [0.22, 0.9, 0.98], [0.1, 0.4, 0.48]);
+        drawMesh(cubeMesh, vp, 0, 3.5, zPos, 0, 0, 0, 9.0, 0.38, 0.38, [0.99, 0.85, 0.15], [0.35, 0.25, 0.04]);
+      }
+    }
+  }
+
+  function drawShoreGoal(vp) {
+    if (endlessMode) return;
+    var rem = GOAL_DIST - world.dist;
+    if (rem > 105) return;
+    var sz = -rem;
+    drawMesh(cubeMesh, vp, 0, 0.6, sz - 5, 0, 0, 0, 14, 1.6, 8, [0.95, 0.85, 0.56]);
+    drawMesh(cubeMesh, vp, 0, 2.2, sz - 3.5, 0, 0, 0, 3.2, 1.1, 1.8, [0.96, 0.38, 0.22]);
+    drawMesh(cubeMesh, vp, -3.5, 2.4, sz - 4, 0, 0, 0, 0.35, 3.2, 0.35, [0.45, 0.3, 0.16]);
+    drawMesh(cubeMesh, vp, -3.5, 3.9, sz - 4, 0, 0, 0, 2.2, 0.3, 2.2, [0.16, 0.72, 0.36]);
+  }
+
+  function render() {
+    var w = glCanvas.width;
+    var h = glCanvas.height;
+
+    fx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+
+    var oceanGrd = skyCtx.createLinearGradient(0, 0, 0, skyCanvas.height);
+    oceanGrd.addColorStop(0, "#0b4f73");
+    oceanGrd.addColorStop(0.35, "#062a47");
+    oceanGrd.addColorStop(1, "#020e1e");
+    skyCtx.fillStyle = oceanGrd;
+    skyCtx.fillRect(0, 0, skyCanvas.width, skyCanvas.height);
+
+    for (var r = 0; r < 5; r++) {
+      var rx = (0.15 + r * 0.18 + Math.sin(world.time * 0.4 + r) * 0.03) * skyCanvas.width;
+      var ray = skyCtx.createLinearGradient(rx, 0, rx + 70, skyCanvas.height * 0.7);
+      ray.addColorStop(0, "rgba(125, 211, 252, 0.15)");
+      ray.addColorStop(1, "rgba(125, 211, 252, 0)");
+      skyCtx.fillStyle = ray;
+      skyCtx.beginPath();
+      skyCtx.moveTo(rx - 30, 0);
+      skyCtx.lineTo(rx + 45, 0);
+      skyCtx.lineTo(rx + 150, skyCanvas.height * 0.75);
+      skyCtx.lineTo(rx + 20, skyCanvas.height * 0.75);
+      skyCtx.closePath();
+      skyCtx.fill();
+    }
+
+    for (var bb = 0; bb < bgBubbles.length; bb++) {
+      var b = bgBubbles[bb];
+      skyCtx.strokeStyle = "rgba(186, 230, 253, 0.35)";
+      skyCtx.lineWidth = 1.5;
+      skyCtx.beginPath();
+      skyCtx.arc(b.x * skyCanvas.width, b.y * skyCanvas.height, b.r, 0, Math.PI * 2);
+      skyCtx.stroke();
+    }
+
+    if (gl) {
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniform3fv(uLightDirLoc, [0.35, 0.9, 0.45]);
+
+      var shakeX = world.shake > 0 ? (Math.random() - 0.5) * world.shake * 0.7 : 0;
+      var shakeY = world.shake > 0 ? (Math.random() - 0.5) * world.shake * 0.5 : 0;
+
+      var eye = [player.x * 0.42 + shakeX, 3.6 + player.y * 0.45 + shakeY, 10.2];
+      var target = [player.x * 0.32, 1.35 + player.y * 0.35, -14];
+      var proj = perspectiveMat(58 * Math.PI / 180, w / h, 0.2, 160);
+      var view = lookAtMat(eye, target, [0, 1, 0]);
+      var vp = mulMat4(proj, view);
+
+      drawMesh(flatMesh, vp, 0, -0.02, -40, 0, 0, 0, 11.5, 1, 130, [0.16, 0.24, 0.32]);
+      drawMesh(flatMesh, vp, -1.3, 0.01, -40, 0, 0, 0, 0.1, 1, 130, [0.14, 0.72, 0.85], [0.04, 0.18, 0.24]);
+      drawMesh(flatMesh, vp, 1.3, 0.01, -40, 0, 0, 0, 0.1, 1, 130, [0.14, 0.72, 0.85], [0.04, 0.18, 0.24]);
+
+      for (var si = 0; si < scenery.length; si++) {
+        var sc = scenery[si];
+        var sx = sc.side * 6.3;
+        drawMesh(octMesh, vp, sx, sc.h * 0.5, sc.z, 0, si * 0.5, 0, 1.3, sc.h, 1.3, si % 2 === 0 ? [0.12, 0.55, 0.52] : [0.76, 0.32, 0.46]);
+      }
+
+      drawZonesInWorld(vp);
+      drawShoreGoal(vp);
+
+      for (var hi = 0; hi < hazards.length; hi++) {
+        var hz = hazards[hi];
+        var hx = hz.lane * LANE_WIDTH;
+        if (hz.kind === "enemy_shark") {
+          drawMesh(cubeMesh, vp, hx, hz.y, hz.z, 0, 0, 0, 0.75, 0.55, 1.75, [0.46, 0.55, 0.65]);
+          drawMesh(octMesh, vp, hx, hz.y + 0.5, hz.z, 0.2, 0, 0, 0.18, 0.55, 0.45, [0.35, 0.44, 0.54]);
+          drawMesh(cubeMesh, vp, hx, hz.y - 0.12, hz.z + 0.15, 0, 0, 0, 0.65, 0.22, 1.4, [0.9, 0.94, 0.98]);
+        } else if (hz.kind === "jelly") {
+          var bob = Math.sin(world.time * 5 + hz.phase) * 0.18;
+          drawMesh(octMesh, vp, hx, hz.y + bob, hz.z, 0, world.time * 2, 0, 0.9, 0.7, 0.9, [0.95, 0.35, 0.78], [0.45, 0.1, 0.35]);
+          drawMesh(cubeMesh, vp, hx - 0.2, hz.y - 0.55 + bob, hz.z, 0, 0, 0, 0.1, 0.7, 0.1, [0.98, 0.6, 0.9], [0.3, 0.1, 0.25]);
+          drawMesh(cubeMesh, vp, hx + 0.2, hz.y - 0.55 + bob, hz.z, 0, 0, 0, 0.1, 0.7, 0.1, [0.98, 0.6, 0.9], [0.3, 0.1, 0.25]);
+        } else {
+          drawMesh(octMesh, vp, hx, hz.y, hz.z, 0, 0.4, 0, 1.75, 1.4, 1.4, [0.58, 0.35, 0.28]);
+        }
+      }
+
+      for (var pi = 0; pi < pearls.length; pi++) {
+        var pr = pearls[pi];
+        var px = pr.lane * LANE_WIDTH;
+        var py = pr.y + Math.sin(world.time * 4 + pr.phase) * 0.12;
+        drawMesh(octMesh, vp, px, py, pr.z, 0, world.time * 4, 0, 0.62, 0.62, 0.62, [0.99, 0.92, 0.42], [0.45, 0.35, 0.05]);
+      }
+
+      drawSwimmer(vp);
+
+      for (var ai = 0; ai < predators.length; ai++) {
+        drawPredator(vp, predators[ai]);
+      }
+
+      for (var bi = 0; bi < bubbles.length; bi++) {
+        var bbl = bubbles[bi];
+        drawMesh(octMesh, vp, bbl.x, bbl.y, bbl.z, bbl.life * 5, 0, 0, bbl.size, bbl.size, bbl.size, bbl.col, [bbl.col[0] * 0.3, bbl.col[1] * 0.3, bbl.col[2] * 0.3]);
+      }
+    }
+
+    for (var pui = 0; pui < popups.length; pui++) {
+      var pp = popups[pui];
+      fx.save();
+      fx.globalAlpha = Math.max(0, Math.min(1, pp.life));
+      fx.font = "900 " + Math.round(fxCanvas.width * 0.017) + "px system-ui, sans-serif";
+      fx.textAlign = "center";
+      fx.fillStyle = "#041226";
+      fx.fillText(pp.text, pp.x + 2, pp.y + 2);
+      fx.fillStyle = pp.color;
+      fx.fillText(pp.text, pp.x, pp.y);
+      fx.restore();
+    }
+  }
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    var cw = Math.max(320, Math.floor(window.innerWidth * dpr));
+    var ch = Math.max(240, Math.floor(window.innerHeight * dpr));
+    skyCanvas.width = cw;
+    skyCanvas.height = ch;
+    glCanvas.width = cw;
+    glCanvas.height = ch;
+    fxCanvas.width = cw;
+    fxCanvas.height = ch;
+    if (gl) gl.viewport(0, 0, cw, ch);
+  }
+
+  var lastTs = 0;
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    render();
+    window.requestAnimationFrame(loop);
+  }
+
+  document.addEventListener("keydown", function (e) {
+    var code = e.keyCode || e.which;
+    var key = e.key || "";
+
+    if (state !== "playing") {
+      if (key === "ArrowLeft" || key === "ArrowUp" || code === 37 || code === 38) {
+        e.preventDefault();
+        focusBtn = 0;
+        syncButtonFocus();
+      } else if (key === "ArrowRight" || key === "ArrowDown" || code === 39 || code === 40) {
+        e.preventDefault();
+        focusBtn = 1;
+        syncButtonFocus();
+      } else if (key === "Enter" || key === " " || code === 13 || code === 32 || code === 415) {
+        e.preventDefault();
+        activateFocusedButton();
+      } else if ((key === "Backspace" || key === "Escape" || code === 8 || code === 27 || code === 461 || code === 10009) && state === "paused") {
+        e.preventDefault();
+        togglePause();
+      }
+      return;
+    }
+
+    ensureAudio();
+
+    if (key === "ArrowLeft" || code === 37 || key === "a" || key === "A") {
+      e.preventDefault();
+      moveLane(-1);
+    } else if (key === "ArrowRight" || code === 39 || key === "d" || key === "D") {
+      e.preventDefault();
+      moveLane(1);
+    } else if (key === "ArrowUp" || code === 38 || key === "w" || key === "W") {
+      e.preventDefault();
+      if (player.grabbedTimer > 0) {
+        triggerDashOrBreakFree();
+      } else if (!e.repeat) {
+        moveDepth(1);
+      }
+    } else if (key === "ArrowDown" || code === 40 || key === "s" || key === "S") {
+      e.preventDefault();
+      if (!e.repeat) moveDepth(-1);
+    } else if (key === "Enter" || key === " " || code === 13 || code === 32 || key === "1" || code === 49 || code === 97) {
+      e.preventDefault();
+      if (!e.repeat) triggerDashOrBreakFree();
+    } else if (key === "9" || code === 57 || code === 105 || key === "m" || key === "M") {
+      e.preventDefault();
+      toggleMusic();
+    } else if (key === "Backspace" || key === "Escape" || code === 8 || code === 27 || code === 461 || code === 10009 || code === 19) {
+      e.preventDefault();
+      togglePause();
+    }
+  });
+
+  btnStory.addEventListener("click", function () {
+    focusBtn = 0;
+    activateFocusedButton();
+  });
+  btnEndless.addEventListener("click", function () {
+    focusBtn = 1;
+    activateFocusedButton();
+  });
+  musicBtn.addEventListener("click", function () {
+    ensureAudio();
+    toggleMusic();
+  });
+  window.addEventListener("resize", resize);
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+
+  initGL();
+  resize();
+  updateHUD();
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
